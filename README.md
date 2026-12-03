@@ -19,7 +19,7 @@ with daily financial market data.
 
 **Authors**: Daniel Kaufmann, Marc Burri, Valentin Grob
 
-Comments, bug reports, and feature requests are welcome through the
+This package is in development. Comments, bug reports, and feature requests are welcome through the
 GitHub issue tracker.
 
 ## Documentation

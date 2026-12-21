@@ -115,21 +115,27 @@ test_that("prediction_corr gives the squared correlation with the true shocks", 
 })
 
 test_that("PredR2 is close to the realised squared correlation in large samples", {
-  # Holds when the responses are consistently estimated (HET-IV and proxy-IV
-  # in this design, but not recursive OLS, which is biased here)
+  # Holds when the responses are consistently estimated (HET-IV in this design,
+  # but not recursive OLS, which is biased here). For proxy-IV the scale of the
+  # shocks is not identified and PredR2 is a lower bound
   for (SigE in c(0.5, 8)) {
     sim <- sim_var(Nobs = 20000, SigE = SigE)
     Ind <- as.vector(sim$IndE)
     ev <- Ind == 1
     set.seed(42)
     Z <- (sim$eE[, 1] + rnorm(nrow(sim$y), sd = 0.5)) * ev
-    for (r in list(
-      hetiv(sim$y, O = sim$y, Ind = Ind, P = 2, H = 2, details = TRUE),
-      proxyiv(sim$y, O = sim$y, Z = Z, Ind = Ind, P = 2, H = 2, details = TRUE)
-    )) {
-      realised <- stats::cor(r$Shocks[ev, 1], sim$eE[ev, 1], use = "complete.obs")
-      expect_length(r$PredR2, 1)
-      expect_equal(r$PredR2, realised^2, tolerance = 0.03)
-    }
+    r <- hetiv(sim$y, O = sim$y, Ind = Ind, P = 2, H = 2, details = TRUE)
+    realised <- stats::cor(r$Shocks[ev, 1], sim$eE[ev, 1], use = "complete.obs")
+    expect_length(r$PredR2, 1)
+    expect_equal(r$PredR2, realised^2, tolerance = 0.03)
+
+    r <- proxyiv(sim$y, O = sim$y, Z = Z, Ind = Ind, P = 2, H = 2, details = TRUE)
+    realised <- stats::cor(r$Shocks[ev, 1], sim$eE[ev, 1], use = "complete.obs")
+    expect_length(r$PredR2, 1)
+    expect_gt(r$PredR2, 0)
+    expect_lt(r$PredR2, realised^2 + 0.03)
+    # The bound is tight up to the share of the shock in the proxy variance
+    share <- stats::var(sim$eE[ev, 1]) / stats::var(Z[ev])
+    expect_equal(r$PredR2, realised^2 * share, tolerance = 0.1)
   }
 })

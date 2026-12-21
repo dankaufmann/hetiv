@@ -57,7 +57,7 @@ predict_shocks <- function(SigP, SigC, Psi, ut, tol = sqrt(.Machine$double.eps),
   scale <- .check_logical_scalar(scale, "scale")
   tol <- .check_numeric_scalar(tol, "tol", min = 0)
   tol <- max(tol, sqrt(.Machine$double.eps))
-  SigC <- .as_numeric_matrix(SigC, "SigC", square = TRUE, allow_na = FALSE)
+  # SigC is used (and checked) only if the shocks are scaled
   Psi <- .as_numeric_matrix(Psi, "Psi", nrow = nrow(SigP), allow_na = FALSE)
   ut <- .as_numeric_matrix(ut, "ut", ncol = nrow(SigP))
   E <- ncol(Psi)

@@ -125,10 +125,16 @@
 #'       bias criterion (`crit = "rel"`), for comparability with Montiel Olea
 #'       and Pflueger (2013). Rows where the outcome is a policy variable
 #'       (`i <= E`) on impact are omitted. `NULL` for `E = 1`.}
-#'     \item{`PredR2`}{Numeric vector of length `E`: squared correlation
-#'       between the predicted and the true shocks implied by the estimates,
-#'       a measure of the precision of the prediction; see
-#'       [prediction_corr()].}
+#'     \item{`PredR2`}{Numeric vector of length `E`: lower bound for the
+#'       squared correlation between the predicted and the true shocks on
+#'       event days. The scale of the shocks is not identified with proxies,
+#'       so that the squared correlation itself is not available (in contrast
+#'       to [hetiv()]). The bound uses that the variance of shock `e` is at
+#'       least `Cov(u, z)^2 / Var(z)`, where `u` is the one-step residual of
+#'       policy variable `e` and `z` the proxy on event days, both
+#'       orthogonalized with respect to the information set (see [reciv()]).
+#'       The recursive restrictions are not used. `NA` if there are too few
+#'       event days.}
 #'     \item{`Phi`}{Array N x M x P with the coefficients on the lags of the
 #'       information set `O` in the one-step (horizon 0) regressions of each
 #'       variable in `y`, whose residuals are the one-step forecast errors:
@@ -183,6 +189,7 @@
 #' @importFrom dplyr lag lead
 #' @importFrom ivreg ivreg
 #' @importFrom sandwich NeweyWest vcovHC
+#' @importFrom MASS ginv
 #'
 #' @examples
 #' set.seed(1)
@@ -225,6 +232,7 @@ proxyiv <- function(y, O, Z, X = NULL, Ind, P, H, E = 1, norm = 1,
   etList <- list()
   vtList <- list()
   infoCoef <- list() # coefficients of the horizon-0 information-set regressions
+  et0List <- list() # horizon-0 residuals on event days (lower bound for PredR2)
   details <- .check_logical_scalar(details, "details")
   models <- .check_logical_scalar(models, "models")
   # Model objects are needed only if they are returned; otherwise the
@@ -448,7 +456,10 @@ proxyiv <- function(y, O, Z, X = NULL, Ind, P, H, E = 1, norm = 1,
             if (keep_models) OLSRes[[paste0("OLS.n", i, ".h", h - 1)]] <- sr$mod
           }
           # Horizon 0: coefficients on the lags and exogenous variables
-          if (h == 1) infoCoef[[i]] <- stats::coef(sr$mod)
+          if (h == 1) {
+            infoCoef[[i]] <- stats::coef(sr$mod)
+            et0List[[i]] <- sr$et
+          }
         }
 
         irfest[h_idx, i, e] <- fit$coef * norm
@@ -472,55 +483,41 @@ proxyiv <- function(y, O, Z, X = NULL, Ind, P, H, E = 1, norm = 1,
     sk <- .stack_shock_inputs(etList, vtList, irfest, hres, N, E)
     et <- sk$et
     Sig <- sk$Sig
-    # SigR <- sk$SigR
+    # Covariance of the residuals on control days: returned for information
+    # only, not used to scale the shocks
+    SigR <- sk$SigR
     Psi <- sk$Psi
-    
-    # Check whether SigR is NA (not NA if no control days). In this case, do
-    # not scale the shock using control days
-    # if(any(is.na(SigR))){
-    #   SigR <- 0
-    #   scale <- FALSE
-    # }else{
-    #   scale <- TRUE
-    # }
+
     # Never scale shocks, because not point identified under proxy-IV
     Shocks <- predict_shocks(Sig, NA, Psi, et, scale = FALSE)
 
-    # Squared correlation of the predicted with the true shocks (lower bound)
-    PredR2_low <- array(NA, E)
-    for(e in 1:E){
-
-      # Compute the orthogonalized instrument Ze (accounts for recursive ident)
-      # TODO: Save this above
-
-      # Compute the orthogonalized endogenous variable ue (accounts for recursive ident)
-      # TODO: Save this above
-      
-      # Compute Var(Ze) of the orthogonalized instrument (accounts for recursive ident)
-
-      # Compute Cov(Ze, ue)^2
-        # Y = as.matrix(DataIV[, paste0("y", seq_len(e)), drop = FALSE])
-        # Z = as.matrix(DataIV[, paste0("Z", seq_len(e)), drop = FALSE])
-      
-      # Compute lower bound for R2
-      #PredR2_low[e] <- Cov2/VarZ*t(Psi) %*% MASS::ginv(Sig) %*% Psi
-    
+    # Lower bound for the squared correlation of the predicted with the true
+    # shocks. On event days, the variance of shock e is at least
+    # Cov(ue, Ze)^2 / Var(Ze) under the unit-effect normalization, where ue is
+    # the one-step residual of policy variable e and Ze the proxy, both
+    # orthogonalized with respect to the information set (same bound as in
+    # reciv(); the recursive restrictions are not used)
+    PredR2 <- rep(NA_real_, E)
+    ctrl <- controls.info[controls.info != "1"]
+    for (e in 1:E) {
+      # Event days with the proxy, the one-step residual and the controls
+      ok <- !is.na(Ind) & Ind == 1 & !is.na(et0List[[e]]) &
+        stats::complete.cases(DataM[, c(paste0("z", e), ctrl), drop = FALSE])
+      W <- cbind(1, as.matrix(DataM[ok, ctrl, drop = FALSE]))
+      qrW <- qr(W)
+      # Enough event days and no collinear controls on event days
+      if (sum(ok) > ncol(W) + 1 && qrW$rank == ncol(W)) {
+        Zue <- qr.resid(qrW, DataM[ok, paste0("z", e)])
+        ue <- et0List[[e]][ok]
+        varZ <- stats::var(Zue)
+        if (varZ > 0) {
+          # Responses under the unit-effect normalization
+          Psi1 <- Psi[, e] / norm
+          PredR2[e] <- stats::cov(ue, Zue)^2 / varZ *
+            c(t(Psi1) %*% MASS::ginv(Sig) %*% Psi1)
+        }
+      }
     }
-    
-    
-
-    # PredR2 <- if (is.matrix(SigR)) {
-    #   withCallingHandlers(
-    #     prediction_corr(Psi, SigR, Sig = Sig),
-    #     warning = function(w) {
-    #       if (grepl("shock variances are negative", conditionMessage(w))) {
-    #         invokeRestart("muffleWarning")
-    #       }
-    #     }
-    #   )
-    # } else {
-    #   rep(NA_real_, E)
-    # }
 
     # Coefficients of the one-step information-set regressions
     ic <- .info_coefficients(infoCoef, N, M, P, K)

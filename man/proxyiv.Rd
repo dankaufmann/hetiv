@@ -151,10 +151,16 @@ covariance estimator, irrespective of \code{cov_type}, and the relative
 bias criterion (\code{crit = "rel"}), for comparability with Montiel Olea
 and Pflueger (2013). Rows where the outcome is a policy variable
 (\code{i <= E}) on impact are omitted. \code{NULL} for \code{E = 1}.}
-\item{\code{PredR2}}{Numeric vector of length \code{E}: squared correlation
-between the predicted and the true shocks implied by the estimates,
-a measure of the precision of the prediction; see
-\code{\link[=prediction_corr]{prediction_corr()}}.}
+\item{\code{PredR2}}{Numeric vector of length \code{E}: lower bound for the
+squared correlation between the predicted and the true shocks on
+event days. The scale of the shocks is not identified with proxies,
+so that the squared correlation itself is not available (in contrast
+to \code{\link[=hetiv]{hetiv()}}). The bound uses that the variance of shock \code{e} is at
+least \code{Cov(u, z)^2 / Var(z)}, where \code{u} is the one-step residual of
+policy variable \code{e} and \code{z} the proxy on event days, both
+orthogonalized with respect to the information set (see \code{\link[=reciv]{reciv()}}).
+The recursive restrictions are not used. \code{NA} if there are too few
+event days.}
 \item{\code{Phi}}{Array N x M x P with the coefficients on the lags of the
 information set \code{O} in the one-step (horizon 0) regressions of each
 variable in \code{y}, whose residuals are the one-step forecast errors:

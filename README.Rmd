@@ -176,8 +176,8 @@ wt <- gweakivtest(y = y_w, Y = Y_w, X = X_w, Z = Z_w)
 ```r
 # Use estimates from hetiv() or proxyiv() to predict the unobserved underlying
 # shocks with the Kalman filter.
-shocks <- predict_shocks(Sig = res$Sig, SigR = res$SigR,
-                    Psi = res$Psi, et = res$et)
+shocks <- predict_shocks(SigP = res$Sig, SigC = res$SigR,
+                         Psi = res$Psi, ut = res$et)
 
 # With details = TRUE, the estimators return the predicted shocks directly
 # (res$Shocks), together with the squared correlation between the predicted

@@ -413,8 +413,8 @@ shocks_proxy_rec <- res_proxy_rec$Shocks
 all.equal(
   shocks_het_X,
   predict_shocks(
-    Sig = res_het_X$Sig, SigR = res_het_X$SigR,
-    Psi = res_het_X$Psi, et = res_het_X$et
+    SigP = res_het_X$Sig, SigC = res_het_X$SigR,
+    Psi = res_het_X$Psi, ut = res_het_X$et
   )
 )
 ```

@@ -7,8 +7,7 @@
 #' (`instrument = "het"`; Rigobon and Sack, 2004). Optionally imposes recursive
 #' zero restrictions across shock dimensions (Burri and Kaufmann, 2026b),
 #' predicts the shocks and tests for weak instruments (Lewis and Mertens,
-#' 2025). The function combines [proxyiv()] and [hetiv()] in one interface and
-#' is faster, because all horizons and outcome variables are estimated in
+#' 2025). All horizons and outcome variables are estimated in
 #' one step on a common sample with [iv_fast()].
 #'
 #' @details
@@ -29,9 +28,7 @@
 #'     predicted on days without an instrument or close to the end of the
 #'     sample.
 #' }
-#' Days with `Ind == 2` or `Ind == NA` are excluded from both samples. Note
-#' that, in contrast to [proxyiv()], control days do not enter the proxy-IV
-#' regressions even if the proxy is set to zero on these days.
+#' Days with `Ind == 2` or `Ind == NA` are excluded from both samples. 
 #'
 #' **Instruments.** With `instrument = "proxy"`, column `e` of `Z` is the
 #' instrument for the endogenous variable `y[, e]`. With `instrument = "het"`,
@@ -40,9 +37,9 @@
 #' `(1[Ind == 1] * Tt / Tp - 1[Ind == 0] * Tt / Tc) * zu`, where `Tp`, `Tc`
 #' and `Tt = Tp + Tc` are the numbers of policy event days, control days and
 #' both in the identification sample. The standard choice is `Z = y[, 1:E]`,
-#' which gives the heteroskedasticity-based instrument of [hetiv()]. The
-#' estimates coincide with those of [hetiv()] for `H = 1` and differ slightly
-#' for `H > 1`, because [hetiv()] uses a different sample at every horizon.
+#' which gives the heteroskedasticity-based instrument following Rigobon and Sack (2004). 
+#' However, one may also use high-frequency-based instruments and low-frequency
+#' variables as endogenous variables.
 #'
 #' **Identification with `E > 1`.** Identification can be order-dependent: the
 #' column order of `y` defines the endogenous variables and normalizations, the
@@ -70,7 +67,7 @@
 #'   policy event days with a missing proxy are dropped from the identification
 #'   sample. For `instrument = "het"`: the variables whose change in variance
 #'   between control and policy event days identifies the shocks, typically
-#'   `y[, 1:E]`; see Details.
+#'   `y[, 1:E]`.
 #' @param X Numeric matrix of deterministic variables (T x K), or `NULL`
 #'   (default). May include a time trend or seasonal dummies. Included as-is
 #'   (no lags). A constant is always included and must not be part of `X`.
@@ -108,7 +105,7 @@
 #' @param cov_type Covariance estimator for local-projection standard errors:
 #'   `"HC3"` (default), `"HC0"`, `"HC1"` or `"HC2"` for
 #'   heteroskedasticity-robust standard errors or `"NW"` for Newey-West HAC
-#'   standard errors (automatic lag selection, no prewhitening, finite-sample
+#'   standard errors (automatic lag selection, prewhitening, finite-sample
 #'   adjustment; see [iv_fast()]). `"HC3"` is the default because Montiel Olea
 #'   et al. (2025) show that heteroskedasticity-robust standard errors suffice
 #'   for local-projection impulse responses under weak conditions. Note that
@@ -123,7 +120,7 @@
 #'   dimension, outcome variable and the first `H_weak` horizons. This is the
 #'   slowest part of the function.
 #' @param H_weak Integer. Number of horizons (`0, ..., H_weak - 1`) for which
-#'   the weak instrument test is computed. Default `5`. Values larger than `H`
+#'   the weak instrument test is computed. Default `2`. Values larger than `H`
 #'   are set to `H`. Only used with `weak_test = TRUE`.
 #'
 #' @return A named list. Always contains:
@@ -244,7 +241,7 @@
 reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variables
                   instrument = "proxy", Ind, E = 1, recursive = FALSE,  # Identification
                   H = 10, norm = 1, cum = FALSE, cov_type = "HC3",      # IRFs
-                  shock_pred = TRUE, weak_test = TRUE, H_weak = 5       # Additional results
+                  shock_pred = TRUE, weak_test = TRUE, H_weak = 2       # Additional results
                   ) {
 
   # --------------------------------------------------------------------------------
@@ -492,7 +489,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
 
   # Outcomes at all horizons and controls are the same for every shock dimension
   Ydep  <- as.matrix(Data[smpl_ident, depVars, drop = FALSE])
-  Wctrl <- cbind(as.matrix(Data[smpl_ident, infoVars, drop = FALSE]), const = 1)
+  Xctrl <- cbind(as.matrix(Data[smpl_ident, infoVars, drop = FALSE]), const = 1)
 
   for (e in seq_len(E)) {
 
@@ -506,12 +503,12 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
       instVar <- c(instVar, paste0("z", seq_len(e - 1)))
     }
 
-    Xreg  <- cbind(as.matrix(Data[smpl_ident, endoVar, drop = FALSE]), Wctrl)
-    Zinst <- cbind(as.matrix(Data[smpl_ident, instVar, drop = FALSE]), Wctrl)
+    Xreg  <- cbind(as.matrix(Data[smpl_ident, endoVar, drop = FALSE]), Xctrl)
+    Zinst <- cbind(as.matrix(Data[smpl_ident, instVar, drop = FALSE]), Xctrl)
 
     # Newey-West settings follow the other estimators of the package
     # (no prewhitening, finite-sample adjustment)
-    iv_est <- iv_fast(Ydep, Xreg, Zinst, vcov_type = cov_type, nw_prewhite = FALSE)
+    iv_est <- iv_fast(Ydep, Xreg, Zinst, vcov_type = cov_type, nw_prewhite = TRUE)
 
     # Collect the results: coefficient on the endogenous variable of dimension e
     for (i in seq_len(N)) {
@@ -589,7 +586,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
       # scaling; SigP is passed as a placeholder
       predictions <- predict_shocks(SigP_pred, SigP_pred, Psi = Psi1, ut = U, scale = FALSE)
 
-      # Lower bound for R2
+      # Lower bound for R2 following BK (2026) and PMW (2022)
       R2_tilde    <- array(NA_real_, dim = E, dimnames = list(ivVars))
       psi_betaz   <- array(NA_real_, dim = E, dimnames = list(ivVars))
       R2_lower    <- array(NA_real_, dim = E, dimnames = list(ivVars))
@@ -606,8 +603,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
       # Predict shocks using linear projection
       predictions <- predict_shocks(SigP_pred, SigC_pred, Psi = Psi1, ut = U, scale = TRUE)
 
-      # Compute R2 based on heteroskedasticity
-      # TODO: Do this in predict_shocks() to avoid code duplication?
+      # Compute R2 based on heteroskedasticity following BK (2026)
       tol <- sqrt(.Machine$double.eps)
       ginvPsi      <- MASS::ginv((t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol) %*% Psi1)) %*% t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol)
       SigEps_tilde <- ginvPsi %*% (SigP_ident - SigC_ident) %*% t(ginvPsi)

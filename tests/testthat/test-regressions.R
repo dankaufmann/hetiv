@@ -288,5 +288,5 @@ test_that("kfpredict is deprecated and matches predict_shocks", {
     old <- kfpredict(Sig = Sig, SigR = SigR, Psi = Psi, et = et),
     "deprecated"
   )
-  expect_equal(old, predict_shocks(Sig = Sig, SigR = SigR, Psi = Psi, et = et))
+  expect_equal(old, predict_shocks(SigP = Sig, SigC = SigR, Psi = Psi, ut = et))
 })

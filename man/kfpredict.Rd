@@ -7,8 +7,16 @@
 kfpredict(Sig, SigR, Psi, et, tol = sqrt(.Machine$double.eps), scale = TRUE)
 }
 \arguments{
+\item{Sig}{Covariance matrix of the residuals on policy event days; passed
+to \code{SigP} of \code{\link[=predict_shocks]{predict_shocks()}}.}
+
+\item{SigR}{Covariance matrix of the residuals on control days; passed to
+\code{SigC} of \code{\link[=predict_shocks]{predict_shocks()}}.}
+
 \item{Psi}{Numeric matrix (M x E) of responses of the residuals in \code{ut} to
 the E structural shocks (e.g. \code{Psi} from \code{\link[=hetiv]{hetiv()}}).}
+
+\item{et}{Residuals; passed to \code{ut} of \code{\link[=predict_shocks]{predict_shocks()}}.}
 
 \item{tol}{Numeric scalar. Tolerance for the generalized inverse
 (\code{\link[MASS:ginv]{MASS::ginv()}}). Clipped from below at \code{sqrt(.Machine$double.eps)}.}

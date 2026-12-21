@@ -20,10 +20,12 @@ reference:
   - title: Estimation
     desc: Estimate impulse response functions via IV local projections or a proxy SVAR
     contents:
+      - reciv
       - hetiv
       - proxyiv
       - recols
       - svariv
+      - iv_fast
   - title: Weak instrument test
     desc: Test for weak instruments (Lewis-Mertens 2025)
     contents:

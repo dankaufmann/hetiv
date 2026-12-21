@@ -7,31 +7,17 @@
 kfpredict(Sig, SigR, Psi, et, tol = sqrt(.Machine$double.eps), scale = TRUE)
 }
 \arguments{
-\item{Sig}{Numeric matrix (M x M, with M = N for one horizon). Covariance
-matrix of the residuals in \code{et} on policy event days (e.g. \code{Sig} from
-\code{\link[=hetiv]{hetiv()}}).}
-
-\item{SigR}{Numeric matrix (M x M). Covariance matrix of the residuals on
-control (non-event) days. Used to back out the implied shock variances
-when \code{scale = TRUE}.}
-
-\item{Psi}{Numeric matrix (M x E) of responses of the residuals in \code{et} to
-the E structural shocks (e.g. \code{Psi} from \code{\link[=hetiv]{hetiv()}}), or an array
-N x E x M of responses at M horizons, which is stacked by rows.}
-
-\item{et}{Numeric matrix or data frame (T x M) of forecast errors on event
-days (e.g. \code{et} from \code{\link[=hetiv]{hetiv()}}), or an array T x N x M of forecast
-errors at M horizons, which is stacked by columns. Rows correspond to
-time periods.}
+\item{Psi}{Numeric matrix (M x E) of responses of the residuals in \code{ut} to
+the E structural shocks (e.g. \code{Psi} from \code{\link[=hetiv]{hetiv()}}).}
 
 \item{tol}{Numeric scalar. Tolerance for the generalized inverse
 (\code{\link[MASS:ginv]{MASS::ginv()}}). Clipped from below at \code{sqrt(.Machine$double.eps)}.}
 
 \item{scale}{Logical. If \code{TRUE} (default), shocks are rescaled to unit
-variance using the implied shock variances recovered from \code{Sig} and
-\code{SigR}. This scaling assumes that structural shock variances are diagonal,
-so that \verb{Sig - SigR = sum_i sigma_i Psi_i Psi_i'}. If \code{FALSE}, the raw
-Kalman filter projection is returned.}
+variance using the implied shock variances recovered from \code{SigP} and
+\code{SigC}. This scaling assumes that structural shock variances are diagonal,
+so that \verb{SigP - SigR = sum_i sigma_i Psi_i Psi_i'}. If \code{FALSE}, the raw
+linear projection is returned.}
 }
 \value{
 See \code{\link[=predict_shocks]{predict_shocks()}}.

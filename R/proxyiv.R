@@ -294,6 +294,7 @@ proxyiv <- function(y, O, Z, X = NULL, Ind, P, H, E = 1, norm = 1,
     }
   }
 
+  
   # Estimate proxy-IV impulse responses separately for every shock dimension
   for (e in 1:E) {
     DataM$Ind <- Ind
@@ -471,34 +472,55 @@ proxyiv <- function(y, O, Z, X = NULL, Ind, P, H, E = 1, norm = 1,
     sk <- .stack_shock_inputs(etList, vtList, irfest, hres, N, E)
     et <- sk$et
     Sig <- sk$Sig
-    SigR <- sk$SigR
+    # SigR <- sk$SigR
     Psi <- sk$Psi
     
     # Check whether SigR is NA (not NA if no control days). In this case, do
     # not scale the shock using control days
-    if(any(is.na(SigR))){
-      SigR <- 0
-      scale <- FALSE
-    }else{
-      scale <- TRUE
-    }
-    Shocks <- predict_shocks(Sig, SigR, Psi, et, scale = scale)
+    # if(any(is.na(SigR))){
+    #   SigR <- 0
+    #   scale <- FALSE
+    # }else{
+    #   scale <- TRUE
+    # }
+    # Never scale shocks, because not point identified under proxy-IV
+    Shocks <- predict_shocks(Sig, NA, Psi, et, scale = FALSE)
 
-    # Squared correlation of the predicted with the true shocks (precision
-    # measure). predict_shocks() has already warned about negative shock
-    # variances, so only that warning is muffled here
-    PredR2 <- if (is.matrix(SigR)) {
-      withCallingHandlers(
-        prediction_corr(Psi, SigR, Sig = Sig),
-        warning = function(w) {
-          if (grepl("shock variances are negative", conditionMessage(w))) {
-            invokeRestart("muffleWarning")
-          }
-        }
-      )
-    } else {
-      rep(NA_real_, E)
+    # Squared correlation of the predicted with the true shocks (lower bound)
+    PredR2_low <- array(NA, E)
+    for(e in 1:E){
+
+      # Compute the orthogonalized instrument Ze (accounts for recursive ident)
+      # TODO: Save this above
+
+      # Compute the orthogonalized endogenous variable ue (accounts for recursive ident)
+      # TODO: Save this above
+      
+      # Compute Var(Ze) of the orthogonalized instrument (accounts for recursive ident)
+
+      # Compute Cov(Ze, ue)^2
+        # Y = as.matrix(DataIV[, paste0("y", seq_len(e)), drop = FALSE])
+        # Z = as.matrix(DataIV[, paste0("Z", seq_len(e)), drop = FALSE])
+      
+      # Compute lower bound for R2
+      #PredR2_low[e] <- Cov2/VarZ*t(Psi) %*% MASS::ginv(Sig) %*% Psi
+    
     }
+    
+    
+
+    # PredR2 <- if (is.matrix(SigR)) {
+    #   withCallingHandlers(
+    #     prediction_corr(Psi, SigR, Sig = Sig),
+    #     warning = function(w) {
+    #       if (grepl("shock variances are negative", conditionMessage(w))) {
+    #         invokeRestart("muffleWarning")
+    #       }
+    #     }
+    #   )
+    # } else {
+    #   rep(NA_real_, E)
+    # }
 
     # Coefficients of the one-step information-set regressions
     ic <- .info_coefficients(infoCoef, N, M, P, K)

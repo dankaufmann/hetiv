@@ -269,10 +269,16 @@ and Pflueger (2013). Rows where the outcome is a policy variable
 (<code>i &lt;= E</code>) on impact are omitted. <code>NULL</code> for <code>E = 1</code>.</p></dd>
 
 <dt><code>PredR2</code></dt>
-<dd><p>Numeric vector of length <code>E</code>: squared correlation
-between the predicted and the true shocks implied by the estimates,
-a measure of the precision of the prediction; see
-<code><a href="prediction_corr.html">prediction_corr()</a></code>.</p></dd>
+<dd><p>Numeric vector of length <code>E</code>: lower bound for the
+squared correlation between the predicted and the true shocks on
+event days. The scale of the shocks is not identified with proxies,
+so that the squared correlation itself is not available (in contrast
+to <code><a href="hetiv.html">hetiv()</a></code>). The bound uses that the variance of shock <code>e</code> is at
+least <code>Cov(u, z)^2 / Var(z)</code>, where <code>u</code> is the one-step residual of
+policy variable <code>e</code> and <code>z</code> the proxy on event days, both
+orthogonalized with respect to the information set (see <code><a href="reciv.html">reciv()</a></code>).
+The recursive restrictions are not used. <code>NA</code> if there are too few
+event days.</p></dd>
 
 <dt><code>Phi</code></dt>
 <dd><p>Array N x M x P with the coefficients on the lags of the

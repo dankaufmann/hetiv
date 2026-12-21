@@ -68,28 +68,22 @@ a future release.</p>
 
 
 <dl><dt id="arg-sig">Sig<a class="anchor" aria-label="anchor" href="#arg-sig"></a></dt>
-<dd><p>Numeric matrix (M x M, with M = N for one horizon). Covariance
-matrix of the residuals in <code>et</code> on policy event days (e.g. <code>Sig</code> from
-<code><a href="hetiv.html">hetiv()</a></code>).</p></dd>
+<dd><p>Covariance matrix of the residuals on policy event days; passed
+to <code>SigP</code> of <code><a href="predict_shocks.html">predict_shocks()</a></code>.</p></dd>
 
 
 <dt id="arg-sigr">SigR<a class="anchor" aria-label="anchor" href="#arg-sigr"></a></dt>
-<dd><p>Numeric matrix (M x M). Covariance matrix of the residuals on
-control (non-event) days. Used to back out the implied shock variances
-when <code>scale = TRUE</code>.</p></dd>
+<dd><p>Covariance matrix of the residuals on control days; passed to
+<code>SigC</code> of <code><a href="predict_shocks.html">predict_shocks()</a></code>.</p></dd>
 
 
 <dt id="arg-psi">Psi<a class="anchor" aria-label="anchor" href="#arg-psi"></a></dt>
-<dd><p>Numeric matrix (M x E) of responses of the residuals in <code>et</code> to
-the E structural shocks (e.g. <code>Psi</code> from <code><a href="hetiv.html">hetiv()</a></code>), or an array
-N x E x M of responses at M horizons, which is stacked by rows.</p></dd>
+<dd><p>Numeric matrix (M x E) of responses of the residuals in <code>ut</code> to
+the E structural shocks (e.g. <code>Psi</code> from <code><a href="hetiv.html">hetiv()</a></code>).</p></dd>
 
 
 <dt id="arg-et">et<a class="anchor" aria-label="anchor" href="#arg-et"></a></dt>
-<dd><p>Numeric matrix or data frame (T x M) of forecast errors on event
-days (e.g. <code>et</code> from <code><a href="hetiv.html">hetiv()</a></code>), or an array T x N x M of forecast
-errors at M horizons, which is stacked by columns. Rows correspond to
-time periods.</p></dd>
+<dd><p>Residuals; passed to <code>ut</code> of <code><a href="predict_shocks.html">predict_shocks()</a></code>.</p></dd>
 
 
 <dt id="arg-tol">tol<a class="anchor" aria-label="anchor" href="#arg-tol"></a></dt>
@@ -99,10 +93,10 @@ time periods.</p></dd>
 
 <dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
 <dd><p>Logical. If <code>TRUE</code> (default), shocks are rescaled to unit
-variance using the implied shock variances recovered from <code>Sig</code> and
-<code>SigR</code>. This scaling assumes that structural shock variances are diagonal,
-so that <code>Sig - SigR = sum_i sigma_i Psi_i Psi_i'</code>. If <code>FALSE</code>, the raw
-Kalman filter projection is returned.</p></dd>
+variance using the implied shock variances recovered from <code>SigP</code> and
+<code>SigC</code>. This scaling assumes that structural shock variances are diagonal,
+so that <code>SigP - SigR = sum_i sigma_i Psi_i Psi_i'</code>. If <code>FALSE</code>, the raw
+linear projection is returned.</p></dd>
 
 </dl></div>
     <div class="section level2">

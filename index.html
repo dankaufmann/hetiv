@@ -297,8 +297,8 @@
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Use estimates from hetiv() or proxyiv() to predict the unobserved underlying</span></span>
 <span><span class="co"># shocks with the Kalman filter.</span></span>
-<span><span class="va">shocks</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/predict_shocks.html">predict_shocks</a></span><span class="op">(</span>Sig <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Sig</span>, SigR <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">SigR</span>,</span>
-<span>                    Psi <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Psi</span>, et <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">et</span><span class="op">)</span></span>
+<span><span class="va">shocks</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/predict_shocks.html">predict_shocks</a></span><span class="op">(</span>SigP <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Sig</span>, SigC <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">SigR</span>,</span>
+<span>                         Psi <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Psi</span>, ut <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">et</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># With details = TRUE, the estimators return the predicted shocks directly</span></span>
 <span><span class="co"># (res$Shocks), together with the squared correlation between the predicted</span></span>

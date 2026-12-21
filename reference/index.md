@@ -5,6 +5,9 @@
 Estimate impulse response functions via IV local projections or a proxy
 SVAR
 
+- [`reciv()`](https://dankaufmann.github.io/hetiv/reference/reciv.md) :
+  Estimate impulse responses via proxy-IV or heteroskedasticity-IV local
+  projections
 - [`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md) :
   Estimate impulse responses via heteroskedasticity-based IV local
   projections
@@ -15,6 +18,8 @@ SVAR
   projections
 - [`svariv()`](https://dankaufmann.github.io/hetiv/reference/svariv.md)
   : Estimate impulse responses via a proxy SVAR (SVAR-IV)
+- [`iv_fast()`](https://dankaufmann.github.io/hetiv/reference/iv_fast.md)
+  : Fast two-stage least squares for many outcomes
 
 ## Weak instrument test
 
@@ -26,7 +31,7 @@ Test for weak instruments (Lewis-Mertens 2025)
 ## Shock extraction and IRF computation
 
 - [`predict_shocks()`](https://dankaufmann.github.io/hetiv/reference/predict_shocks.md)
-  : Extract monetary policy shocks via Kalman filter
+  : Extract monetary policy shocks via linear projection
 - [`prediction_corr()`](https://dankaufmann.github.io/hetiv/reference/prediction_corr.md)
   : Squared correlation of the predicted shocks with the true shocks
 - [`computeirf()`](https://dankaufmann.github.io/hetiv/reference/computeirf.md)

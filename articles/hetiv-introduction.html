@@ -72,7 +72,7 @@
                         <h4 data-toc-skip class="author">Daniel
 Kaufmann, Marc Burri, Valentin Grob</h4>
             
-            <h4 data-toc-skip class="date">2026-12-03</h4>
+            <h4 data-toc-skip class="date">2026-12-21</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/dankaufmann/hetiv/blob/main/vignettes/hetiv-introduction.Rmd" class="external-link"><code>vignettes/hetiv-introduction.Rmd</code></a></small>
       <div class="d-none name"><code>hetiv-introduction.Rmd</code></div>
@@ -756,8 +756,8 @@ labels of <code>irf</code>).</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span></span>
 <span>  <span class="va">shocks_het_X</span>,</span>
 <span>  <span class="fu"><a href="../reference/predict_shocks.html">predict_shocks</a></span><span class="op">(</span></span>
-<span>    Sig <span class="op">=</span> <span class="va">res_het_X</span><span class="op">$</span><span class="va">Sig</span>, SigR <span class="op">=</span> <span class="va">res_het_X</span><span class="op">$</span><span class="va">SigR</span>,</span>
-<span>    Psi <span class="op">=</span> <span class="va">res_het_X</span><span class="op">$</span><span class="va">Psi</span>, et <span class="op">=</span> <span class="va">res_het_X</span><span class="op">$</span><span class="va">et</span></span>
+<span>    SigP <span class="op">=</span> <span class="va">res_het_X</span><span class="op">$</span><span class="va">Sig</span>, SigC <span class="op">=</span> <span class="va">res_het_X</span><span class="op">$</span><span class="va">SigR</span>,</span>
+<span>    Psi <span class="op">=</span> <span class="va">res_het_X</span><span class="op">$</span><span class="va">Psi</span>, ut <span class="op">=</span> <span class="va">res_het_X</span><span class="op">$</span><span class="va">et</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
@@ -902,6 +902,8 @@ estimation of a 12 by 12 covariance from about 50 event days.</p>
 <span>  y <span class="op">=</span> <span class="va">y_data</span>, O <span class="op">=</span> <span class="va">y_data</span>, X <span class="op">=</span> <span class="va">X_data</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="va">P</span>, H <span class="op">=</span> <span class="va">H</span>, E <span class="op">=</span> <span class="va">E</span>,</span>
 <span>  norm <span class="op">=</span> <span class="fl">1</span>, hpredict <span class="op">=</span> <span class="fl">2</span>, details <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning in predict_shocks(Sig, SigR, Psi, et): Some estimated shock variances</span></span>
+<span><span class="co">#&gt; are negative (weak heteroskedasticity); using absolute values for scaling.</span></span>
 <span><span class="va">res_het_pool</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hetiv.html">hetiv</a></span><span class="op">(</span></span>
 <span>  y <span class="op">=</span> <span class="va">y_data</span>, O <span class="op">=</span> <span class="va">y_data</span>, X <span class="op">=</span> <span class="va">X_data</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="va">P</span>, H <span class="op">=</span> <span class="va">H</span>, E <span class="op">=</span> <span class="va">E</span>,</span>
 <span>  norm <span class="op">=</span> <span class="fl">1</span>, hpredict <span class="op">=</span> <span class="fl">2</span>, pooled <span class="op">=</span> <span class="cn">TRUE</span>, details <span class="op">=</span> <span class="cn">TRUE</span></span>
@@ -987,12 +989,9 @@ worse than the prediction from horizon 2 alone.</p>
 <span><span class="co">#&gt; when fewer non-policy shocks than variables drive the data.</span></span>
 <span><span class="va">res2_h2</span> <span class="op">&lt;-</span> <span class="fu">fit2</span><span class="op">(</span>hpredict <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">res2_pool</span> <span class="op">&lt;-</span> <span class="fu">fit2</span><span class="op">(</span>hpredict <span class="op">=</span> <span class="fl">2</span>, pooled <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: Sig is (nearly) singular: the smallest eigenvalue of its correlation</span></span>
+<span><span class="co">#&gt; Warning: SigP is (nearly) singular: the smallest eigenvalue of its correlation</span></span>
 <span><span class="co">#&gt; matrix is 1.5e-05 relative to the largest. The generalized inverse regularizes</span></span>
-<span><span class="co">#&gt; the prediction, which is sensitive to estimation error in Psi. For pooled</span></span>
-<span><span class="co">#&gt; horizons, the stacked residual covariance is nonsingular only if at least as</span></span>
-<span><span class="co">#&gt; many non-policy shocks as variables drive the data and the number of complete</span></span>
-<span><span class="co">#&gt; event days exceeds the number of residual series.</span></span>
+<span><span class="co">#&gt; the prediction, which is sensitive to estimation error in Psi.</span></span>
 <span><span class="co">#&gt; Warning: SigR is (nearly) singular: the smallest eigenvalue of its correlation</span></span>
 <span><span class="co">#&gt; matrix is 8.1e-07 relative to the largest. The implied squared correlation is</span></span>
 <span><span class="co">#&gt; then close to one and overstates the precision of the prediction. This happens</span></span>
@@ -1463,7 +1462,7 @@ days and zeros on control days.</p>
 <span>  P <span class="op">=</span> <span class="va">P</span>, H <span class="op">=</span> <span class="va">H</span>, E <span class="op">=</span> <span class="va">E</span>, details <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">res_proxy_gss</span><span class="op">$</span><span class="va">PredR2</span>, <span class="fl">2</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.85 0.88</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.76 0.72</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>

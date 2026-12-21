@@ -229,10 +229,18 @@ With `details = TRUE`, additionally contains:
 
 - `PredR2`:
 
-  Numeric vector of length `E`: squared correlation between the
-  predicted and the true shocks implied by the estimates, a measure of
-  the precision of the prediction; see
-  [`prediction_corr()`](https://dankaufmann.github.io/hetiv/reference/prediction_corr.md).
+  Numeric vector of length `E`: lower bound for the squared correlation
+  between the predicted and the true shocks on event days. The scale of
+  the shocks is not identified with proxies, so that the squared
+  correlation itself is not available (in contrast to
+  [`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md)).
+  The bound uses that the variance of shock `e` is at least
+  `Cov(u, z)^2 / Var(z)`, where `u` is the one-step residual of policy
+  variable `e` and `z` the proxy on event days, both orthogonalized with
+  respect to the information set (see
+  [`reciv()`](https://dankaufmann.github.io/hetiv/reference/reciv.md)).
+  The recursive restrictions are not used. `NA` if there are too few
+  event days.
 
 - `Phi`:
 

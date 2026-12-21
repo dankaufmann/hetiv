@@ -582,8 +582,8 @@ shocks_proxy_rec <- res_proxy_rec$Shocks
 all.equal(
   shocks_het_X,
   predict_shocks(
-    Sig = res_het_X$Sig, SigR = res_het_X$SigR,
-    Psi = res_het_X$Psi, et = res_het_X$et
+    SigP = res_het_X$Sig, SigC = res_het_X$SigR,
+    Psi = res_het_X$Psi, ut = res_het_X$et
   )
 )
 #> [1] TRUE
@@ -708,6 +708,8 @@ res_het_h2 <- hetiv(
   y = y_data, O = y_data, X = X_data, Ind = Ind, P = P, H = H, E = E,
   norm = 1, hpredict = 2, details = TRUE
 )
+#> Warning in predict_shocks(Sig, SigR, Psi, et): Some estimated shock variances
+#> are negative (weak heteroskedasticity); using absolute values for scaling.
 res_het_pool <- hetiv(
   y = y_data, O = y_data, X = X_data, Ind = Ind, P = P, H = H, E = E,
   norm = 1, hpredict = 2, pooled = TRUE, details = TRUE
@@ -776,12 +778,9 @@ res2_0 <- fit2()
 #> when fewer non-policy shocks than variables drive the data.
 res2_h2 <- fit2(hpredict = 2)
 res2_pool <- fit2(hpredict = 2, pooled = TRUE)
-#> Warning: Sig is (nearly) singular: the smallest eigenvalue of its correlation
+#> Warning: SigP is (nearly) singular: the smallest eigenvalue of its correlation
 #> matrix is 1.5e-05 relative to the largest. The generalized inverse regularizes
-#> the prediction, which is sensitive to estimation error in Psi. For pooled
-#> horizons, the stacked residual covariance is nonsingular only if at least as
-#> many non-policy shocks as variables drive the data and the number of complete
-#> event days exceeds the number of residual series.
+#> the prediction, which is sensitive to estimation error in Psi.
 #> Warning: SigR is (nearly) singular: the smallest eigenvalue of its correlation
 #> matrix is 8.1e-07 relative to the largest. The implied squared correlation is
 #> then close to one and overstates the precision of the prediction. This happens
@@ -1094,7 +1093,7 @@ res_proxy_gss <- proxyiv(
   P = P, H = H, E = E, details = TRUE
 )
 round(res_proxy_gss$PredR2, 2)
-#> [1] 0.85 0.88
+#> [1] 0.76 0.72
 ```
 
 ## References

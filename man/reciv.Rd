@@ -14,7 +14,7 @@ reciv(
   instrument = "proxy",
   Ind,
   E = 1,
-  recursive = FALSE,
+  recursive = TRUE,
   H = 10,
   norm = 1,
   cum = FALSE,
@@ -38,7 +38,10 @@ used with a warning. Not used if \code{P = 0}.}
 \item{Z}{Numeric matrix of instruments (T x E), one column per shock
 dimension. For \code{instrument = "proxy"}: the external instruments (proxies);
 policy event days with a missing proxy are dropped from the identification
-sample. For \code{instrument = "het"}: the variables whose change in variance
+sample. For \code{instrument = "int"}: the internal instruments (observed shocks);
+lags for shocks are added; policy event days with a missing internal instrument
+are dropped from the identification
+sample.  For \code{instrument = "het"}: the variables whose change in variance
 between control and policy event days identifies the shocks, typically
 \code{y[, 1:E]}.}
 
@@ -54,7 +57,8 @@ then P is the maximum lag order.}
 Other options are \code{BIC}.}
 
 \item{instrument}{Identification scheme: \code{"proxy"} (default) for external
-instruments or \code{"het"} for heteroskedasticity-based instruments.}
+instruments, \code{"int"} for internal instruments or \code{"het"} for
+heteroskedasticity-based instruments.}
 
 \item{Ind}{Integer vector of length T, event indicator:
 \itemize{
@@ -62,18 +66,18 @@ instruments or \code{"het"} for heteroskedasticity-based instruments.}
 \item \code{1} Policy day (event)
 \item \code{NA} Contaminated control day (excluded from estimation)
 }
-With \code{instrument = "proxy"} control days are not used.}
+With \code{instrument = "proxy"} or \code{instrument = "int"} control days are not used.}
 
 \item{E}{Integer. Number of shock dimensions to identify. Default \code{1}. Must
 equal the number of columns of \code{Z} and cannot exceed the number of columns
 of \code{y}.}
 
-\item{recursive}{Logical. If \code{TRUE}, imposes recursive zero restrictions
+\item{recursive}{Logical. If \code{TRUE}(default), imposes recursive zero restrictions
 across shock dimensions: for shock \code{e > 1}, the endogenous variables
 \code{y[, 1:(e - 1)]} are added as regressors and instrumented by the
 instruments of dimensions \verb{1, ..., e - 1}. This implies that shock \code{e} has
 no impact effect on the endogenous variables of dimensions
-\verb{1, ..., e - 1}. If \code{FALSE} (default), every instrument is assumed to be
+\verb{1, ..., e - 1}. If \code{FALSE}, every instrument is assumed to be
 valid for its own shock dimension without further restrictions. With
 \code{instrument = "het"} and \code{E > 1}, \code{recursive = FALSE} gives a warning.}
 
@@ -178,7 +182,8 @@ Estimates impulse response functions (IRFs) by instrumental-variable local
 projections (Jorda, 2005; Stock and Watson, 2018), with identification
 through external instruments (\code{instrument = "proxy"}) or through
 heteroskedasticity between policy event days and control days
-(\code{instrument = "het"}; Rigobon and Sack, 2004). Optionally imposes recursive
+(\code{instrument = "het"}; Rigobon and Sack, 2004) or internal instruments
+(\code{instrument = "int"}). Optionally imposes recursive
 zero restrictions across shock dimensions (Burri and Kaufmann, 2026b),
 predicts the shocks and tests for weak instruments (Lewis and Mertens,
 2025). All horizons and outcome variables are estimated in
@@ -190,7 +195,8 @@ information set. Two samples are used:
 \itemize{
 \item The \emph{identification sample} contains the days on which the impulse
 responses are estimated: policy event days (\code{Ind == 1}) for
-\code{instrument = "proxy"}, policy event and control days (\code{Ind == 1} or
+\code{instrument = "proxy"} and \code{instrument = "int"}, policy event and
+control days (\code{Ind == 1} or
 \code{Ind == 0}) for \code{instrument = "het"}. A day enters only if the outcome
 variables at all horizons \verb{0, ..., H - 1}, the information set and the
 instruments are available, so that the responses at all horizons are
@@ -213,12 +219,15 @@ and \code{Tt = Tp + Tc} are the numbers of policy event days, control days and
 both in the identification sample. The standard choice is \code{Z = y[, 1:E]},
 which gives the heteroskedasticity-based instrument following Rigobon and Sack (2004).
 However, one may also use high-frequency-based instruments and low-frequency
-variables as endogenous variables.
+variables as endogenous variables. With \code{instrument = "int"}, column \code{e} of \code{Z} is the
+internal instrument treated as an observed shock variable.
 
 \strong{Identification with \code{E > 1}.} Identification can be order-dependent: the
 column order of \code{y} defines the endogenous variables and normalizations, the
 column order of \code{Z} assigns instruments to shock dimensions, and
-\code{recursive = TRUE} imposes zero restrictions in that order.
+\code{recursive = TRUE} imposes zero restrictions in that order. Which additional
+restrictions are imposed depends on the identification scheme (see, e.g.,
+Mertens and Ravn, 2013, Burri and Kaufmann, 2026b).
 
 \strong{Shock prediction.} With \code{shock_pred = TRUE}, the shocks are predicted by
 a linear projection on the residuals of the outcome variables at horizon 0

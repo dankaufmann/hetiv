@@ -184,7 +184,7 @@ test_that("predict_shocks covers unscaled and weak-heteroskedasticity branches",
   et <- matrix(rnorm(20), ncol = 2)
 
   raw <- predict_shocks(
-    Sig = Sig, SigR = diag(2), Psi = Psi, et = et,
+    Sig = Sig, SigR = diag(2), Psi = Psi, ut = et,
     scale = FALSE, tol = 0
   )
   expect_equal(dim(raw), c(10, 1))
@@ -192,7 +192,7 @@ test_that("predict_shocks covers unscaled and weak-heteroskedasticity branches",
   expect_warning(
     scaled <- predict_shocks(
       Sig = diag(c(0.5, 0.5)), SigR = diag(2),
-      Psi = Psi, et = et, scale = TRUE
+      Psi = Psi, ut = et, scale = TRUE
     ),
     "negative"
   )

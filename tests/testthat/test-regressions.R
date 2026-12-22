@@ -115,7 +115,7 @@ test_that("predict_shocks accepts one-shock impact vectors", {
     Sig = diag(2),
     SigR = diag(c(0.5, 0.5)),
     Psi = c(1, 0.5),
-    et = matrix(rnorm(20), ncol = 2),
+    ut = matrix(rnorm(20), ncol = 2),
     scale = TRUE
   )
 
@@ -128,7 +128,7 @@ test_that("predict_shocks validates dimensions", {
       Sig = diag(2),
       SigR = diag(2),
       Psi = matrix(1, 3, 1),
-      et = matrix(rnorm(20), ncol = 2)
+      ut = matrix(rnorm(20), ncol = 2)
     ),
     "Psi must have 2 rows"
   )

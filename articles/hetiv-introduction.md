@@ -3,8 +3,7 @@
 ## Introduction
 
 **hetiv** provides tools for measuring and identifying multi-dimensional
-structural shocks in dynamic models using two complementary IV
-approaches:
+structural shocks in dynamic models using three approaches:
 
 - **Heteroskedasticity-IV** (Rigobon 2003, Rigobon and Sack 2004, Lewis
   2022, Burri and Kaufmann, 2026b): exploits the higher variance of
@@ -13,11 +12,14 @@ approaches:
 - **Proxy-IV** (Mertens and Ravn 2013, Stock and Watson 2018): uses an
   external instrument (proxy) that is correlated with the shock of
   interest but uncorrelated with other shocks.
+- **Internal instruments** (Plagborg-Møller and Wolf, C. K., 2021):
+  treats the instrument as an observed shock subject to serial
+  correlation.
 
-Both approaches are implemented as local projection IV estimators
-following Jordà (2005), which directly produce impulse response
-functions (IRFs) across multiple horizons. Inference is based on
-heteroskedasticity-robust standard errors by default. Montiel Olea et
+The identification approaches are implemented as local projection
+estimators following Jordà (2005), which directly produce impulse
+response functions (IRFs) across multiple horizons. Inference is based
+on heteroskedasticity-robust standard errors by default. Montiel Olea et
 al. (2025) show that these standard errors suffice for local-projection
 impulse responses under weak conditions, even though multi-step forecast
 errors are typically serially correlated. Newey-West HAC standard errors
@@ -26,17 +28,16 @@ check.
 
 The package allows for multiple shocks and endogenous variables.
 Weak-instrument HAR inference is implemented via the generalised minimum
-eigenvalue test of Lewis and Mertens (2025), which nests the classical
-Stock-Yogo (2005) test for the univariate homoskedastic case.
+eigenvalue test of Lewis and Mertens (2025).
 [`gweakivtest()`](https://dankaufmann.github.io/hetiv/reference/gweakivtest.md)
 is a direct port of the Matlab files by Lewis and Mertens (2025)
 available on **<https://karelmertens.com/research/>**.
 
 In addition, the package provides
 [`predict_shocks()`](https://dankaufmann.github.io/hetiv/reference/predict_shocks.md)
-for predicting the underlying unobserved shocks based on the Kalman
-filter, as suggested by Burri and Kaufmann (2026a). We currently work on
-an extension to exploit multiple IRF horizons for shock extraction.
+for predicting the underlying unobserved shocks based on the linear
+projection, along with various accuracy measures, as suggested by Burri
+and Kaufmann (2026a).
 
 This vignette demonstrates the functionality using a simulated
 four-variable VAR with two structural shocks.
@@ -44,95 +45,134 @@ four-variable VAR with two structural shocks.
 ## Simulated data
 
 We simulate data from a VAR(2) with \\N = 4\\ variables, \\E = 2\\ event
-(policy) shocks, \\R = 4\\ regular shocks, and \\P = 2\\ lags over \\T =
+(policy) shocks, \\R = 2\\ regular shocks, and \\P = 2\\ lags over \\T =
 500\\ observations. The model reads:
 
-\\y_t = \Psi \varepsilon_t + \Gamma v_t + \Phi(L) y\_{t-1} + \beta X_t
-\\ \\ \text{for } t\in \mathcal{P}\\
+\\y_t = \Psi \varepsilon_t + \Gamma v_t + \Phi(L) y\_{t-1} \\ \\
+\text{for } t\in \mathcal{P}\\
 
-\\y_t = \Gamma v_t + \Phi(L) y\_{t-1} + \beta X_t \\ \\ \text{for } t\in
+\\y_t = \Gamma v_t + \Phi(L) y\_{t-1} \\ \\ \text{for } t\in
 \mathcal{C}\\
 
 where \\\mathcal{P}, \mathcal{C}\\ denote policy event and other days,
 respectively, \\\Psi\\ is the impact matrix of \\E\\ policy event shocks
 and \\\Gamma\\ the impact matrix of \\R\\ other shocks. \\\Phi(L)\\ is a
-conformable lag polynomial, and \\X_t\\ is a matrix of deterministic
-terms.
+conformable lag polynomial.
 
-Regular shocks occur on all days. There are as many regular shocks as
-variables, so that the covariance matrix of the reduced-form residuals
-on control days has full rank. A policy event occurs every 10th period
-(approximately 10% of observations). The latter introduces
-heteroskedasticity in the variance-covariance matrix of the reduced-form
-residuals
-[`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md)
-exploits to identify the impulse response functions. Shocks are drawn
-from a standard normal distribution. The impact matrix is
+Regular shocks occur on all days. A policy event occurs every 10th
+period. The latter introduces heteroskedasticity in the
+variance-covariance matrix of the reduced-form residuals. Shocks are
+drawn from a standard normal distribution. The impact matrix is
 lower-triangular, corresponding to the identifying assumption by Burri
 and Kaufmann (2026b) that the first shock has a contemporaneous effect
 on all variables, while the second shock has no contemporaneous effect
-on the first variable. Deterministic weekday patterns are added to
-variables 3 and 4 to illustrate the role of controls. The event
-indicator `Ind` equals 1 on policy event days and 0 on control days.
+on the first variable. The event indicator `Ind` equals 1 on policy
+event days and 0 on control days. For illustration, we cumulate the data
+to show estimate the effect on non-stationary variables in levels using
+lag-augmentation.
 
 ``` r
 
-library(hetiv)
+library("hetiv")
 
-# Dimensions
-N <- 4 # variables
-E <- 2 # event shocks
-R <- 4 # regular shocks (as many as variables)
-P <- 2 # VAR lag order
-H <- 20 # IRF horizons
-Nevn <- 10 # Frequency of event shocks
+N <- 4
+P <- 2
+E <- 2
+R <- 2
+H <- 20
 
-# Impact matrix for event shocks (N x E); lower triangular for recursive ID
-PsiE <- matrix(0, N, E)
-PsiE[, 1] <- c(1.0, 0.5, 0.3, 0.2)
-PsiE[, 2] <- c(0.0, 1.0, -0.4, 0.3)
-
-SigE <- 4 # event shock variance (scalar, applies to all E shocks)
-
-# Impact matrix for regular shocks (N x R)
-PsiR <- matrix(0, N, R)
-PsiR[, 1] <- c(1.0, -0.3, 0.2, 0.1)
-PsiR[, 2] <- c(0.2, 1.0, -0.1, 0.4)
-PsiR[, 3] <- c(0.1, 0.2, 1.0, -0.2)
-PsiR[, 4] <- c(-0.1, 0.1, 0.3, 1.0)
-
-# VAR coefficient matrices at lags 1 and 2
 Phi <- array(0, dim = c(N, N, P))
-Phi[, , 1] <- matrix(c(
-  0.60, 0.05, -0.04, 0.03,
-  0.06, 0.40, 0.05, -0.03,
-  -0.05, 0.04, 0.50, 0.06,
-  0.03, -0.03, 0.05, 0.70
-), N, N, byrow = TRUE)
-Phi[, , 2] <- matrix(c(
-  0.10, 0.03, -0.02, 0.02,
-  0.04, 0.10, 0.03, -0.02,
-  -0.03, 0.02, 0.10, 0.03,
-  0.02, -0.02, 0.03, 0.10
-), N, N, byrow = TRUE)
+Phi[, , 1] <- matrix(
+  c(
+    0.8, -0.10, 0.05, 0.5, 
+    0.15, 0.5, -0.1, 0.2,
+    0.05, 0.1, 0.6, 0.1,
+    0.01, -0.3, 0.1, -0.5
+  ),
+  nrow = N,
+  byrow = TRUE
+)
 
-# Simulate — seed is set internally by simulatedata()
-Nobs <- 500
-Nbin <- 100
+Phi[, , 2] <- matrix(
+  c(
+    -0.0, -0.05, 0.05, 0.001,
+    -0.05, -0.1, -0.1, 0.1,
+    0.03, 0.05, 0.06, -0.2,
+    0.01, -0.3, 0.1, -0.5
+  ),
+  nrow = N,
+  byrow = TRUE
+)
+
+PsiE <- matrix(c(1, -0.65, 0.3, -0.2, 0, 1, 0.6, 0.2), nrow = N, ncol = E)
+PsiR <- matrix(c(0.4, -0.5, 0.2, -0.1, 0.1, -0.1, -0.01, 0.2), nrow = N, ncol = R)
+
 sim <- simulatedata(
-  Phi = Phi, SigE = SigE, PsiE = PsiE, PsiR = PsiR,
-  Nobs = Nobs, Nbin = Nbin, N = N, R = R, E = E,
-  Nevn = Nevn, P = P, eDist = 0, seed = 42
+  Phi = Phi,
+  SigE = 1,
+  PsiE = PsiE,
+  PsiR = PsiR,
+  Nobs = 500,
+  Nbin = 400,
+  N = N,
+  R = R,
+  E = E,
+  Nevn = 2,
+  P = P,
+  eDist = 0,
+  seed = 42
 )
 
 # Extract simulated data and event indicator
 y_data <- sim$y
-Ind <- as.integer(sim$IndE[, 1])
+Ind    <- as.integer(sim$IndE[, 1])
+Nobs   <- dim(sim$y)[1]
 
-# Add deterministic weekday variation into variables 3 and 4
-y_data[, 3] <- y_data[, 3] + 0.5 * seq_len(Nobs) %% 5
-y_data[, 4] <- y_data[, 4] + 0.3 * seq_len(Nobs) %% 5
+# Compute cumulative levels of the data
+y_data   <- apply(y_data, 2, cumsum)
+
+# Compute the theoretical IRF
+irf_theory <- computeirf(Psi = PsiE, Phi = Phi, H = H, cum = TRUE)
+for(e in 1:dim(PsiE)[2]){
+  irf_theory[, , e] <- irf_theory[, , e]/irf_theory[1, e, e]
+}
 ```
+
+## Estimation
+
+### Heteroskedasticity-IV
+
+First, we estimate the impulse responses using heteroskedasticity-based
+IV. The lag length is selected by the AIC. We see that it chooses the
+correct lag length. IV imposes a unit-effect normalization on the impact
+on the endogenous variable for every shock. The value of the
+normalization can be chosen by `norm`. Here, we choose the normalization
+that corresponds to the true impact matrix. The heteroskedasticity-based
+instruments are constructed by
+[`reciv()`](https://dankaufmann.github.io/hetiv/reference/reciv.md)
+internally, using the event indicator `Ind` and the first `E` variables.
+
+We build the heteroskedasticity-based instruments from the observed
+data. This is done in
+[`reciv()`](https://dankaufmann.github.io/hetiv/reference/reciv.md)
+internally, using the event indicator `Ind`.
+
+``` r
+
+Z_het <- y_data[, 1:E]
+```
+
+``` r
+
+res_het <- reciv( y = y_data, O = y_data, Z = Z_het, X = NULL, P = 12, ic = "BIC",    # Variables
+                  instrument = "het", Ind = Ind, E = E, recursive = TRUE,    # Identification
+                  H = H, norm = 1, cum = rep(FALSE, N), cov_type = "HC3",    # IRFs
+                  shock_pred = TRUE, weak_test = TRUE, H_weak = 5            # Additional results)
+)
+#> Optimal lag length according to BIC: P = 3
+```
+
+### Proxy-IV
 
 To illustrate the proxy-IV approach, we construct a noisy external
 instrument for the two event shocks by adding Gaussian noise to the true
@@ -142,170 +182,38 @@ and Karadi, 2015), where high-frequency surprises are recorded around
 policy announcement windows and set to zero otherwise. Setting the proxy
 to `NA` on control days instead excludes those days from the proxy-IV
 regressions and reproduces the announcement-day sample of the
-event-study literature (Nakamura and Steinsson, 2018). Both conventions
-use the same identifying moments, because the first-stage and
-reduced-form cross products involve event days only; they differ in the
-sample used to estimate the control coefficients. We use zeros as the
-default convention.
+event-study literature (Nakamura and Steinsson, 2018). The standard
+deviation of the noise term is smaller than the standard deviation of
+the shocks. But also, the proxy may load on the true shock with a
+coefficient different from one. This creates an identification problem
+to assess the accuracy of the shock prediction (see Burri and Kaufmann,
+2026b and Plagborg-Møller and Wolf, 2022).
 
 ``` r
 
-# RNG state after simulatedata(seed = 42) is deterministic, so no extra seed needed
-e_proxy <- sim$eE
-e_proxy[, 1] <- e_proxy[, 1] + rnorm(Nobs, sd = 1)
-e_proxy[, 2] <- e_proxy[, 2] + rnorm(Nobs, sd = 1)
-e_proxy[Ind == 0, ] <- 0
+Z_proxy <- sim$eE
+Z_proxy[, 1] <- 0.8 * Z_proxy[, 1] + rnorm(Nobs, sd = 0.8)
+Z_proxy[, 2] <- 0.6 * Z_proxy[, 2] + rnorm(Nobs, sd = 0.8)
+Z_proxy[Ind == 0, ] <- 0
 ```
 
-## Estimation
-
-### Heteroskedasticity-IV without controls
-
-First, we estimate a misspecified model, failing to control for lagged
-dependent variables and weekday-variation. Note that we impose a
-normalization on the impact on the endogenous variable for every shock.
-The value of the normalization can be chosen by `norm`. Here, we choose
-the normalization that corresponds to the true impact matrix.
+Third, we use the noisy proxy as an external instrument to estimate the
+model. The same lags are included as in the second model. However, the
+weekday dummies are dropped due to collinearity, as only the event days
+are used to identify the responses. Note that we still require `Ind` as
+an input, because, in case the instrument is missing, but `Ind = 1`, we
+can still predict the unobserved shock out-of-sample (see Burri and
+Kaufmann, 2026a). Because the proxies are only correlated with one shock
+dimension, we do not need to impose additional recursive restrictions.
 
 ``` r
 
-res_het <- hetiv(
-  y       = y_data,
-  O       = y_data,
-  Ind     = Ind,
-  P       = 0,
-  H       = H,
-  E       = E,
-  norm    = 1,
-  details = TRUE
+res_proxy <- reciv( y = y_data, O = y_data, Z = Z_proxy, X= NULL, P = 10, ic = "BIC",        # Variables
+                  instrument = "proxy", Ind = Ind, E = E, recursive = TRUE,     # Identification
+                  H = H, norm = 1, cum = rep(FALSE, N), cov_type = "HC3",    # IRFs
+                  shock_pred = TRUE, weak_test = TRUE, H_weak = 5            # Additional results)
 )
-```
-
-### Heteroskedasticity-IV with controls
-
-Second, we estimate the correctly specified model, with \\P = 2\\ lags
-and the weekday dummies. Note that the weekday dummies absorb the
-deterministic pattern that we added to the data. The regressions
-generally include a constant term. Therefore, we only add four weekday
-dummies.
-
-``` r
-
-# Weekday dummies: four indicator variables (one left out as reference)
-X_data <- matrix(0, nrow = Nobs, ncol = 4)
-for (i in 1:4) X_data[, i] <- as.integer((seq_len(Nobs)) %% 5 == (i - 1))
-
-res_het_X <- hetiv(
-  y       = y_data,
-  O       = y_data,
-  X       = X_data,
-  Ind     = Ind,
-  P       = P,
-  H       = H,
-  E       = E,
-  norm    = 1,
-  details = TRUE
-)
-```
-
-With `details = TRUE`, the result also contains the coefficients of the
-one-step regressions of each variable on the information set: `Phi` (an
-N x M x P array with the coefficients on the lags of `O`), `Theta` (an N
-x K matrix with the coefficients on the exogenous variables `X`) and
-`const` (the intercepts). Because the information set consists of the
-variables themselves (`O = y`), `Phi` estimates the autoregressive
-matrices of the VAR. The estimated coefficients on the first lag are
-close to the true matrix used in the simulation.
-
-``` r
-
-# Estimated (left) and true (right) coefficients on the first lag
-knitr::kable(
-  cbind(res_het_X$Phi[, , 1], Phi[, , 1]),
-  digits = 2, row.names = FALSE,
-  col.names = c(paste0("Est. y", 1:N), paste0("True y", 1:N)),
-  caption = "Coefficients on the first lag: estimated (Phi) and true"
-)
-```
-
-| Est. y1 | Est. y2 | Est. y3 | Est. y4 | True y1 | True y2 | True y3 | True y4 |
-|--------:|--------:|--------:|--------:|--------:|--------:|--------:|--------:|
-|    0.55 |    0.05 |    0.03 |    0.03 |    0.60 |    0.05 |   -0.04 |    0.03 |
-|    0.06 |    0.41 |    0.06 |   -0.06 |    0.06 |    0.40 |    0.05 |   -0.03 |
-|   -0.07 |   -0.03 |    0.54 |    0.13 |   -0.05 |    0.04 |    0.50 |    0.06 |
-|   -0.03 |   -0.01 |    0.10 |    0.70 |    0.03 |   -0.03 |    0.05 |    0.70 |
-
-Coefficients on the first lag: estimated (Phi) and true {.table}
-
-The number of lags can be chosen with
-[`lag_opt()`](https://dankaufmann.github.io/hetiv/reference/lag_opt.md),
-which selects the lag length of a VAR by an information criterion (it
-requires the `vars` package).
-
-``` r
-
-lag_opt(y_data, X = X_data, crit = "AIC", lag.max = 8)
-#> [1] 2
-```
-
-The fitted regression objects are not returned by default, because they
-are large. They can be requested with `models = TRUE` (lists `IVRes`,
-`OLSRes` and `ORTHRes`); the regressions are then estimated with
-[`ivreg::ivreg()`](https://zeileis.github.io/ivreg/reference/ivreg.html),
-which is slower.
-
-### Proxy-IV
-
-Third, we use the external instrument to estimate the model via
-proxy-IV. The same lags are included as in the second model. However,
-the weekday dummies are dropped due to collinearity, as only the event
-days are used to identify the responses. Note that the proxy-IV function
-still requires `Ind` as an input, because, in case the instrument is
-missing, but `Ind = 1`, we can later on predict the unobserved shock
-using the Kalman filter with
-[`predict_shocks()`](https://dankaufmann.github.io/hetiv/reference/predict_shocks.md)
-(see Burri and Kaufmann, 2026a).
-
-``` r
-
-res_proxy <- proxyiv(
-  y         = y_data,
-  O         = y_data,
-  Z         = e_proxy,
-  Ind       = Ind,
-  P         = P,
-  H         = H,
-  E         = E,
-  norm      = 1,
-  recursive = FALSE,
-  details   = TRUE
-)
-```
-
-### Proxy-IV with recursive zero restriction
-
-If the proxies are valid, we do not need additional restrictions to
-identify the impulse responses. However, the function allows us to
-additionally impose zero restrictions mirroring the assumptions used by
-[`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md).
-This is useful in a situation where there is some doubt about the
-validity of the external instruments, and the researcher is convinced
-that a zero restriction is valid.
-
-``` r
-
-res_proxy_rec <- proxyiv(
-  y         = y_data,
-  O         = y_data,
-  Z         = e_proxy,
-  Ind       = Ind,
-  P         = P,
-  H         = H,
-  E         = E,
-  norm      = 1,
-  recursive = TRUE,
-  details   = TRUE
-)
+#> Optimal lag length according to BIC: P = 3
 ```
 
 ## Impact matrices
@@ -315,74 +223,42 @@ of all \\N\\ variables to each structural shock. We can compare the
 estimates across the four specifications against the true \\\Psi\\. At
 first sight, the differences are small. As we will see below, there are
 still some differences in terms of the accuracy of the estimates, the
-predicted shocks, and the strength of the instruments.
+predicted shocks, and the strength of the instruments. Note that we
+impose the recursive zero restriction for hte Het-IV estimates. For
+Proxy-IV, the non-zero impact for shock 2 on variable 1 stems from
+estimation uncertainty.
 
 ``` r
 
-tab_1 <- round(data.frame(
-  True = PsiE[, 1],
-  HET_IV = res_het$Psi[, 1],
-  HET_IV_X = res_het_X$Psi[, 1],
-  Proxy_IV = res_proxy$Psi[, 1],
-  Proxy_IV_rec = res_proxy_rec$Psi[, 1]
+tab <- round(data.frame(
+  True     = PsiE[, 1],
+  HET_IV   = res_het$Psi1[, 1],
+  Proxy_IV = res_proxy$Psi1[, 1],
+  True     = PsiE[, 2],
+  HET_IV   = res_het$Psi1[, 2],
+  Proxy_IV = res_proxy$Psi1[, 2]
 ), 2)
 
-knitr::kable(
-  tab_1,
-  col.names = c(
-    "True", "HET-IV without controls", "HET-IV with controls",
-    "Proxy-IV with controls", "Proxy-IV with recursive restriction"
-  ),
-  caption = paste(
-    "Impact matrix estimates ($\\Psi$) for shock 1 across different",
-    "specifications"
-  )
-)
-```
-
-|  | True | HET-IV without controls | HET-IV with controls | Proxy-IV with controls | Proxy-IV with recursive restriction |
-|:---|---:|---:|---:|---:|---:|
-| y1.h0 | 1.0 | 1.00 | 1.00 | 1.00 | 1.00 |
-| y2.h0 | 0.5 | 0.67 | 0.48 | 0.60 | 0.60 |
-| y3.h0 | 0.3 | 0.47 | 0.34 | 0.30 | 0.30 |
-| y4.h0 | 0.2 | 0.22 | 0.17 | 0.23 | 0.23 |
-
-Impact matrix estimates (\\\Psi\\) for shock 1 across different
-specifications {.table}
-
-``` r
-
-
-tab_2 <- round(data.frame(
-  True = PsiE[, 2],
-  HET_IV = res_het$Psi[, 2],
-  HET_IV_X = res_het_X$Psi[, 2],
-  Proxy_IV = res_proxy$Psi[, 2],
-  Proxy_IV_rec = res_proxy_rec$Psi[, 2]
-), 2)
+rownames(tab) <- paste0("Var ", 1:N)
 
 knitr::kable(
-  tab_2,
+  tab,
+  row.names = TRUE,
   col.names = c(
-    "True", "HET-IV without controls", "HET-IV with controls",
-    "Proxy-IV with controls", "Proxy-IV with recursive restriction"
+    "True", "Het-IV", "Proxy-IV", "True", "Het-IV", "Proxy-IV"
   ),
   caption = paste(
-    "Impact matrix estimates ($\\Psi$) for shock 2 across different",
+    "Impact matrix estimates ($\\Psi$) across different",
     "specifications"
   )
-)
+) |>
+  kableExtra::add_header_above(c("", "Shock 1" = 3, "Shock 2" = 3))
 ```
 
-|  | True | HET-IV without controls | HET-IV with controls | Proxy-IV with controls | Proxy-IV with recursive restriction |
-|:---|---:|---:|---:|---:|---:|
-| y1.h0 | 0.0 | 0.00 | 0.00 | 0.00 | 0.00 |
-| y2.h0 | 1.0 | 1.00 | 1.00 | 1.00 | 1.00 |
-| y3.h0 | -0.4 | -0.32 | -0.26 | -0.25 | -0.25 |
-| y4.h0 | 0.3 | 0.36 | 0.39 | 0.36 | 0.36 |
+[TABLE]
 
-Impact matrix estimates (\\\Psi\\) for shock 2 across different
-specifications {.table}
+Impact matrix estimates (\\\Psi\\) across different specifications
+{.table}
 
 ## Impulse response functions
 
@@ -392,114 +268,54 @@ We can assess the accuracy of the estimates, and the dynamic causal
 effects, using
 [`plotirf()`](https://dankaufmann.github.io/hetiv/reference/plotirf.md).
 The function plots IRFs with shaded confidence bands for up to three
-estimation approaches. For each approach, the bands are computed from
-standard errors (normal bands) or from bootstrap draws (percentile bands
-centred on the point estimate by default; `boot_type = "percentile"`
-gives raw percentile bands), or suppressed if neither is supplied. By
-default a single 90% band is drawn; up to two confidence levels can be
-chosen. Here, we show the 90% and 95% confidence intervals for the
-HET-IV estimates with controls.
+estimation approaches. For
+[`reciv()`](https://dankaufmann.github.io/hetiv/reference/reciv.md), the
+bands are computed from standard errors. By default a single 90% band is
+drawn; up to two confidence levels can be chosen. Here, we show the 90%
+and 95% confidence intervals for the HET-IV estimates with controls.
 [`plotirf()`](https://dankaufmann.github.io/hetiv/reference/plotirf.md)
 returns one panel per variable and shock;
 [`arrangeirf()`](https://dankaufmann.github.io/hetiv/reference/arrangeirf.md)
-arranges them into one figure per shock.
+arranges them into one figure per shock. For comparison, we also plot
+the true IRF.
 
 ``` r
 
 var_labels <- paste0("Variable ", 1:N)
 
-plots_het_X <- plotirf(
-  IRF    = res_het_X,
+plots_het <- plotirf(
+  IRF = list(res_het, irf_theory),
   HTick  = 5,
   Labels = var_labels,
-  ci     = c(0.90, 0.95)
+  ci     = c(0.90, 0.95),
+  names  = c("Het-IV", "True IRF"),
+  legend = TRUE
 )
 
 invisible(arrangeirf(
-  plots_het_X, E = E, N = N, nRows = 2,
-  title = paste0("HET-IV with controls — Shock ", seq_len(E), " (90%, 95% CI)")
+  plots_het, E = E, N = N, nRows = 2,
+  title = paste0("Het-IV — Shock ", seq_len(E), " (90%, 95% CI)")
 ))
 ```
 
 ![](hetiv-introduction_files/figure-html/plotirf-1.png)![](hetiv-introduction_files/figure-html/plotirf-2.png)
 
-### HET-IV estimates versus true IRF
+### Het-IV versus Proxy-IV
 
-We can compare the estimates to the true impulse responses by passing a
-list of IRFs to
-[`plotirf()`](https://dankaufmann.github.io/hetiv/reference/plotirf.md).
-We compare the HET-IV estimate (blue) against the theoretical IRF
-computed from the known VAR parameters (red). The function
-[`computeirf()`](https://dankaufmann.github.io/hetiv/reference/computeirf.md)
-computes the theoretical IRF. No standard errors are supplied for the
-true IRF, so no confidence bands are plotted for it.
-
-``` r
-
-irf_true <- computeirf(PsiE, Phi, H, cum = FALSE)
-
-plots_vs_true <- plotirf(
-  IRF    = list(res_het_X, irf_true),
-  HTick  = 5,
-  Labels = var_labels,
-  ci     = 0.90,
-  names  = c("HET-IV with controls", "True"),
-  legend = TRUE
-)
-
-invisible(arrangeirf(
-  plots_vs_true, E = E, N = N, nRows = 2,
-  title = paste0("HET-IV with controls vs true IRF — Shock ", seq_len(E), " (90% CI)")
-))
-```
-
-![](hetiv-introduction_files/figure-html/plotirf-true-1.png)![](hetiv-introduction_files/figure-html/plotirf-true-2.png)
-
-### HET-IV estimates versus misspecified model
-
-We can also compare the accuracy of the estimates using the correct and
-misspecified models.
-
-``` r
-
-plots_vs_missp <- plotirf(
-  IRF    = list(res_het_X, res_het),
-  HTick  = 5,
-  Labels = var_labels,
-  ci     = 0.90,
-  names  = c("With controls", "Without controls"),
-  legend = TRUE
-)
-
-invisible(arrangeirf(
-  plots_vs_missp, E = E, N = N, nRows = 2,
-  title = paste0("HET-IV with vs without controls — Shock ", seq_len(E), " (90% CI)")
-))
-```
-
-![](hetiv-introduction_files/figure-html/plotirf-misspecified-1.png)![](hetiv-introduction_files/figure-html/plotirf-misspecified-2.png)
-
-We see that the confidence intervals are wider using the misspecified
-model (red). This is especially true for the third and fourth variables
-that are affected by the deterministic weekday pattern. The misspecified
-model does not account for this pattern, which leads to more uncertainty
-and biased estimates. The intervals are also somewhat wider for
-variables 1 and 2 because we fail to control for lagged dependent
-variables.
-
-### HET-IV versus Proxy-IV
-
-Next, we compare the HET-IV estimates to the Proxy-IV estimates. We
-obtain relatively similar point estimates across the two approaches.
+Next, we compare the Het-IV estimates to the Proxy-IV estimates. We
+obtain relatively similar point estimates across the two approaches. The
+confidence intervals are slightly different. Which approach delivers
+more precise estimates depends on the data generating process and the
+measurement error in the proxy.
 
 ``` r
 
 plots_vs_proxy <- plotirf(
-  IRF    = list(res_het_X, res_proxy),
+  IRF    = list(res_het, res_proxy),
   HTick  = 5,
   Labels = var_labels,
   ci     = 0.90,
-  names  = c("HET-IV", "Proxy-IV"),
+  names  = c("Het-IV", "Proxy-IV"),
   legend = TRUE
 )
 
@@ -513,14 +329,14 @@ invisible(arrangeirf(
 
 ### Proxy-SVAR with bootstrap bands
 
-Finally,
+The package also supports proxy-SVARs.
 [`svariv()`](https://dankaufmann.github.io/hetiv/reference/svariv.md)
-estimates a proxy SVAR (SVAR-IV) following Mertens and Ravn (2013): a
-VAR with \\P\\ lags is estimated by OLS on the full sample, the impact
-matrix of the first \\E\\ shocks is identified with the external
-instruments on the sample where the proxies are observed, and the
-impulse responses follow by recursion. With `nboot > 0`, the function
-returns the bootstrap draws, from which
+estimates an SVAR identified via external instruments following Mertens
+and Ravn (2013). A VAR with \\P\\ lags is estimated by OLS on the full
+sample, the impact matrix of the first \\E\\ shocks is identified with
+the external instruments on the sample where the proxies are observed,
+and the impulse responses follow by recursion. With `nboot > 0`, the
+function returns the bootstrap draws, from which
 [`plotirf()`](https://dankaufmann.github.io/hetiv/reference/plotirf.md)
 computes percentile bands centred on the point estimate (or raw
 percentile bands with `boot_type = "percentile"`). We compare the
@@ -531,8 +347,7 @@ SVAR-IV estimates to the Proxy-IV local projections.
 set.seed(42)
 res_svar <- svariv(
   y     = y_data,
-  Z     = e_proxy,
-  X     = X_data,
+  Z     = Z_proxy,
   P     = P,
   H     = H,
   E     = E,
@@ -557,331 +372,113 @@ invisible(arrangeirf(
 
 ![](hetiv-introduction_files/figure-html/svariv-1.png)![](hetiv-introduction_files/figure-html/svariv-2.png)
 
+As is well known, an SVAR delivers narrower confidence bands than local
+projections. However, the SVAR is more sensitive to model
+misspecification.
+
 ## Shock extraction
 
 [`predict_shocks()`](https://dankaufmann.github.io/hetiv/reference/predict_shocks.md)
-recovers structural shocks from reduced-form residuals via a Kalman
-filter prediction. It requires the estimated impact matrix `Psi`, the
-residual covariance matrices on event and control days (`Sig`, `SigR`),
-and the residuals `et`. With `details = TRUE`, the estimators call
+recovers structural shocks from reduced-form residuals via a a linear
+projection. It requires the estimated impact matrix `Psi`, the residual
+covariance matrices on event and control days (`SigP`, `SigC`), and the
+residuals `ut`. With `predict_shocks = TRUE`, the estimators call
 [`predict_shocks()`](https://dankaufmann.github.io/hetiv/reference/predict_shocks.md)
-automatically and return the predicted shocks as `Shocks`. By default,
-the prediction is based on the one-step-ahead residuals and the impact
-responses; the option `hpredict` selects a longer horizon instead
-(`hpredict = 0` is the impact horizon, matching the row labels of
-`irf`).
+automatically and return the predicted shocks as `shocks`. With the
+simulated data, we can assess the accuracy of the predictions by
+comparing them to the true event shocks from the underlying model.
 
 ``` r
 
-shocks_het <- res_het$Shocks
-shocks_het_X <- res_het_X$Shocks
-shocks_proxy <- res_proxy$Shocks
-shocks_proxy_rec <- res_proxy_rec$Shocks
+# Shock predictions
+shocks_het   <- res_het$shocks
+shocks_proxy <- res_proxy$shocks
 
-# The same prediction can be obtained by calling predict_shocks() directly
-all.equal(
-  shocks_het_X,
-  predict_shocks(
-    SigP = res_het_X$Sig, SigC = res_het_X$SigR,
-    Psi = res_het_X$Psi, ut = res_het_X$et
-  )
-)
-#> [1] TRUE
-```
-
-We assess the accuracy of the predictions by comparing them to the true
-event shocks from the underlying model.
-
-``` r
-
+# True shocks from the simulations
 true_shocks <- sim$eE
 
-cor_df1 <- data.frame(
+cor_df1 <- round(cor(data.frame(
   True = true_shocks[, 1],
-  Proxy = e_proxy[, 1],
+  Proxy = Z_proxy[, 1],
   HET_IV = shocks_het[, 1],
-  HET_IV_X = shocks_het_X[, 1],
-  Proxy_IV_X = shocks_proxy[, 1],
-  Proxy_IV_Rec = shocks_proxy_rec[, 1]
-)
+  Proxy_IV = shocks_proxy[, 1]
+), use = "complete.obs"), 2)[1, -1]
 
-cor_df2 <- data.frame(
+cor_df2 <- round(cor(data.frame(
   True = true_shocks[, 2],
-  Proxy = e_proxy[, 2],
+  Proxy = Z_proxy[, 2],
   HET_IV = shocks_het[, 2],
-  HET_IV_X = shocks_het_X[, 2],
-  Proxy_IV_X = shocks_proxy[, 2],
-  Proxy_IV_Rec = shocks_proxy_rec[, 2]
-)
+  Proxy_IV = shocks_proxy[, 2]
+), use = "complete.obs"), 2)[1, -1]
 
 tab_all <- data.frame(
-  rbind(
-    round(cor(cor_df1, use = "complete.obs"), 2)[1, ],
-    round(cor(cor_df2, use = "complete.obs"), 2)[1, ]
+  rbind(cor_df1, cor_df2
   )
 )
 rownames(tab_all) <- c("Shock 1", "Shock 2")
 
 knitr::kable(
   tab_all,
+  col.names = c("Proxy", "Het-IV prediction", "Proxy-IV prediction"
+  ),
+  row.names = TRUE,
+  caption = "Correlation of shock measures with true shocks"
+)
+```
+
+|         | Proxy | Het-IV prediction | Proxy-IV prediction |
+|:--------|------:|------------------:|--------------------:|
+| Shock 1 |  0.77 |              0.99 |                0.97 |
+| Shock 2 |  0.63 |              0.98 |                0.95 |
+
+Correlation of shock measures with true shocks {.table}
+
+We see that the shock predictions are relatively accurate. In comparison
+to the raw proxy, the correlation with the true shock is consistently
+above 0.9. Of course, this depends on the data generating process, the
+number of variables used for the predictions and the measurement error
+in the proxy (see Burri and Kaufmann, 2026b).
+
+In practice, we do not observe the true shocks. However, Burri and
+Kaufmann (2026b) propose to estimate this correlation exploiting the
+heteroskedasticity in the data (for heteroskedasticity-IV) or to follow
+Plagborg-Møller and Wolf (2021) and compute bounds for this correlation.
+If the shocks are predicted, these accuracy measures are reported by
+default.
+
+``` r
+
+
+cor_df <- data.frame(
+  HET_IV   = sqrt(res_het$R2),
+  Proxy_IV = sqrt(res_proxy$R2_lower)
+)
+
+rownames(cor_df) <- c("Shock 1", "Shock 2")
+
+knitr::kable(
+  cor_df,
   col.names = c(
-    "True", "Proxy", "HET-IV without controls", "HET-IV with controls",
-    "Proxy-IV with controls", "Proxy-IV with recursive restriction"
+    "Het-IV (point estimate)", "Proxy-IV (lower bound)"
   ),
   row.names = TRUE,
   caption = "Correlation of predicted shocks with true shocks"
 )
 ```
 
-|  | True | Proxy | HET-IV without controls | HET-IV with controls | Proxy-IV with controls | Proxy-IV with recursive restriction |
-|:---|---:|---:|---:|---:|---:|---:|
-| Shock 1 | 1 | 0.91 | 0.87 | 0.91 | 0.92 | 0.92 |
-| Shock 2 | 1 | 0.91 | 0.91 | 0.91 | 0.91 | 0.91 |
+|         | Het-IV (point estimate) | Proxy-IV (lower bound) |
+|:--------|------------------------:|-----------------------:|
+| Shock 1 |                1.011069 |              0.7647996 |
+| Shock 2 |                0.994817 |              0.6029088 |
 
 Correlation of predicted shocks with true shocks {.table}
 
-The correlation between the true shocks and the proxy is lower than one
-due to an attenuation bias (see Burri and Kaufmann, 2026a), which
-depends on the variance of the noise term affecting the proxy. The
-predictions from the correctly specified models, HET-IV and proxy-IV
-with controls, have a correlation of about 0.91 with the true shocks,
-similar to the proxy. For the first shock, the correlation is lower if
-we use the misspecified model (0.87). The predictions are not perfectly
-accurate, because the regular shocks add noise to the forecast errors on
-event days. Note that the specific values depend on the exact nature of
-the simulated data.
-
-[`plotseries()`](https://dankaufmann.github.io/hetiv/reference/plotseries.md)
-plots several series in one panel. Here we compare the predicted first
-shock with the true shock on event days. The prediction is rescaled to
-the mean and variance of the true shock with
-[`rescale_to_match()`](https://dankaufmann.github.io/hetiv/reference/rescale_to_match.md).
-
-``` r
-
-ev <- which(Ind == 1 & !is.na(shocks_het_X[, 1]))
-shock_df <- data.frame(
-  event      = seq_along(ev),
-  true       = true_shocks[ev, 1],
-  prediction = rescale_to_match(true_shocks[ev, 1], shocks_het_X[ev, 1])
-)
-
-plotseries(
-  shock_df,
-  x_var    = "event",
-  series   = c(true = "True shock", prediction = "Prediction (HET-IV with controls)"),
-  x_lab    = "Policy event",
-  show_cor = TRUE
-)
-```
-
-![](hetiv-introduction_files/figure-html/plotseries-1.png)
-
-### Prediction from several horizons
-
-By default, the shocks are predicted from the one-step-ahead forecast
-errors and the impact responses. The same projection applies to the
-forecast errors of `y_{t+h}` given the information dated `t-1`, with the
-impact responses replaced by the horizon-`h` responses (`hpredict = h`),
-and to the forecast errors of all horizons `0, ..., h` jointly
-(`pooled = TRUE`). The pooled prediction weights every horizon by its
-signal-to-noise ratio and, in population, has a weakly smaller mean
-squared error than the prediction from any single horizon. If all
-responses are complete on impact, it coincides with the impact
-prediction, and a single later horizon can only add noise.
-
-The pooled prediction requires a nonsingular covariance of the stacked
-forecast errors, which is estimated on event days only. A sufficient
-condition is that at least as many non-policy shocks as variables drive
-the data. The simulated model satisfies this condition, because four
-regular shocks drive four variables. The table shows that the pooled
-prediction is about as accurate as the impact prediction (a correlation
-of 0.88 against 0.91 for both shocks), while the prediction from horizon
-2 alone is clearly worse. In this model all responses are complete on
-impact, so the later horizons add no information. The small remaining
-gap between the pooled and the impact prediction reflects the estimation
-of a 12 by 12 covariance from about 50 event days.
-
-``` r
-
-res_het_h2 <- hetiv(
-  y = y_data, O = y_data, X = X_data, Ind = Ind, P = P, H = H, E = E,
-  norm = 1, hpredict = 2, details = TRUE
-)
-#> Warning in predict_shocks(Sig, SigR, Psi, et): Some estimated shock variances
-#> are negative (weak heteroskedasticity); using absolute values for scaling.
-res_het_pool <- hetiv(
-  y = y_data, O = y_data, X = X_data, Ind = Ind, P = P, H = H, E = E,
-  norm = 1, hpredict = 2, pooled = TRUE, details = TRUE
-)
-dim(res_het_pool$Psi) # N(h+1) x E: responses at horizons 0, 1, 2 stacked
-#> [1] 12  2
-
-cor_pool <- function(true, r0, r2, rp, k) {
-  c(
-    Impact   = cor(true[, k], r0$Shocks[, k], use = "complete.obs"),
-    Horizon2 = cor(true[, k], r2$Shocks[, k], use = "complete.obs"),
-    Pooled   = cor(true[, k], rp$Shocks[, k], use = "complete.obs")
-  )
-}
-tab_pool <- round(rbind(
-  cor_pool(true_shocks, res_het_X, res_het_h2, res_het_pool, 1),
-  cor_pool(true_shocks, res_het_X, res_het_h2, res_het_pool, 2)
-), 2)
-rownames(tab_pool) <- c("Shock 1", "Shock 2")
-knitr::kable(
-  tab_pool,
-  col.names = c("Impact (hpredict = 0)", "Horizon 2 (hpredict = 2)", "Pooled (horizons 0-2)"),
-  row.names = TRUE,
-  caption = "Correlation of predicted shocks with true shocks by prediction horizon (four regular shocks, nonsingular stacked covariance)"
-)
-```
-
-|  | Impact (hpredict = 0) | Horizon 2 (hpredict = 2) | Pooled (horizons 0-2) |
-|:---|---:|---:|---:|
-| Shock 1 | 0.91 | 0.71 | 0.88 |
-| Shock 2 | 0.91 | 0.49 | 0.88 |
-
-Correlation of predicted shocks with true shocks by prediction horizon
-(four regular shocks, nonsingular stacked covariance) {.table}
-
-The condition matters. To illustrate, we simulate a second data set that
-differs from the first only in that two of the four regular shocks are
-dropped (and without the weekday pattern). Two regular shocks then drive
-four variables, so the twelve stacked forecast errors of horizons 0 to 2
-are driven by only eight shocks and their covariance is singular.
-[`predict_shocks()`](https://dankaufmann.github.io/hetiv/reference/predict_shocks.md)
-warns in this case and falls back on a generalised inverse, which makes
-the prediction sensitive to estimation error in the responses. The table
-shows the consequence. The impact prediction is more accurate than in
-the first simulation, because fewer shocks add noise on impact. The
-pooled prediction, however, is clearly worse than the impact prediction,
-and for the second shock even slightly worse than the prediction from
-horizon 2 alone.
-
-``` r
-
-sim2 <- simulatedata(
-  Phi = Phi, SigE = SigE, PsiE = PsiE, PsiR = PsiR[, 1:2],
-  Nobs = Nobs, Nbin = Nbin, N = N, R = 2, E = E,
-  Nevn = Nevn, P = P, eDist = 0, seed = 42
-)
-y2 <- sim2$y
-Ind2 <- as.integer(sim2$IndE[, 1])
-fit2 <- function(...) {
-  hetiv(y = y2, O = y2, Ind = Ind2, P = P, H = H, E = E, norm = 1, details = TRUE, ...)
-}
-res2_0 <- fit2()
-#> Warning: SigR is (nearly) singular: the smallest eigenvalue of its correlation
-#> matrix is 0.00015 relative to the largest. The implied squared correlation is
-#> then close to one and overstates the precision of the prediction. This happens
-#> when fewer non-policy shocks than variables drive the data.
-res2_h2 <- fit2(hpredict = 2)
-res2_pool <- fit2(hpredict = 2, pooled = TRUE)
-#> Warning: SigP is (nearly) singular: the smallest eigenvalue of its correlation
-#> matrix is 1.5e-05 relative to the largest. The generalized inverse regularizes
-#> the prediction, which is sensitive to estimation error in Psi.
-#> Warning: SigR is (nearly) singular: the smallest eigenvalue of its correlation
-#> matrix is 8.1e-07 relative to the largest. The implied squared correlation is
-#> then close to one and overstates the precision of the prediction. This happens
-#> when fewer non-policy shocks than variables drive the data.
-
-tab_pool2 <- round(rbind(
-  cor_pool(sim2$eE, res2_0, res2_h2, res2_pool, 1),
-  cor_pool(sim2$eE, res2_0, res2_h2, res2_pool, 2)
-), 2)
-rownames(tab_pool2) <- c("Shock 1", "Shock 2")
-knitr::kable(
-  tab_pool2,
-  col.names = c("Impact (hpredict = 0)", "Horizon 2 (hpredict = 2)", "Pooled (horizons 0-2)"),
-  row.names = TRUE,
-  caption = "Correlation of predicted shocks with true shocks by prediction horizon (two regular shocks, singular stacked covariance)"
-)
-```
-
-|  | Impact (hpredict = 0) | Horizon 2 (hpredict = 2) | Pooled (horizons 0-2) |
-|:---|---:|---:|---:|
-| Shock 1 | 0.99 | 0.80 | 0.83 |
-| Shock 2 | 0.95 | 0.56 | 0.51 |
-
-Correlation of predicted shocks with true shocks by prediction horizon
-(two regular shocks, singular stacked covariance) {.table}
-
-The pooled prediction is therefore most useful when the responses build
-up after the event, so that later horizons carry information that the
-impact response misses, and when the number of event days is large
-relative to the dimension of the stacked covariance.
-
-### Precision of the prediction
-
-The estimators also report how precise the prediction should be
-according to the estimated model: `PredR2` is the squared correlation
-between the predicted and the true shock implied by the estimated
-responses and covariance matrices (see
-[`prediction_corr()`](https://dankaufmann.github.io/hetiv/reference/prediction_corr.md)).
-Unlike the correlations above, it does not require the true shocks, so
-it is available in applications. The following table compares it with
-the realised squared correlation, for the three predictions of the first
-simulation.
-
-``` r
-
-# Realised squared correlation of the predictions with the true shocks
-realised_r2 <- function(res, true) {
-  diag(cor(res$Shocks, true, use = "complete.obs"))^2
-}
-
-tab_r2 <- rbind(
-  res_het_X$PredR2, realised_r2(res_het_X, true_shocks),
-  res_het_h2$PredR2, realised_r2(res_het_h2, true_shocks),
-  res_het_pool$PredR2, realised_r2(res_het_pool, true_shocks)
-)
-rownames(tab_r2) <- paste0(
-  rep(c("Impact", "Horizon 2", "Pooled"), each = 2),
-  rep(c(": PredR2", ": realised"), 3)
-)
-
-knitr::kable(
-  tab_r2,
-  digits = 2, col.names = c("Shock 1", "Shock 2"),
-  caption = "Squared correlation of predicted and true shocks: implied by the estimates (PredR2) and realised"
-)
-```
-
-|                     | Shock 1 | Shock 2 |
-|:--------------------|--------:|--------:|
-| Impact: PredR2      |    0.84 |    0.90 |
-| Impact: realised    |    0.83 |    0.83 |
-| Horizon 2: PredR2   |    0.48 |    0.12 |
-| Horizon 2: realised |    0.50 |    0.24 |
-| Pooled: PredR2      |    0.86 |    0.91 |
-| Pooled: realised    |    0.77 |    0.78 |
-
-Squared correlation of predicted and true shocks: implied by the
-estimates (PredR2) and realised {.table}
-
-`PredR2` is close to the realised value for the impact prediction and
-correctly indicates that the prediction from horizon 2 alone is much
-less precise. For the pooled prediction it is too optimistic. The reason
-is that `PredR2` is a population measure evaluated at the estimates: it
-ignores estimation error, which is larger for the pooled prediction with
-its twelve stacked forecast errors. It is also informative only if the
-responses are consistently estimated.
-
-The measure also requires a nonsingular covariance of the forecast
-errors on control days. In the second simulation, where two regular
-shocks drive four variables, this covariance is nearly singular.
-`PredR2` is then close to one whatever the realised accuracy, and the
-estimators issue a warning (see the warnings above).
-
-``` r
-
-# Second simulation (two regular shocks): implied and realised
-round(rbind(PredR2 = res2_0$PredR2, realised = realised_r2(res2_0, sim2$eE)), 2)
-#>          [,1] [,2]
-#> PredR2   1.00 1.00
-#> realised 0.99 0.89
-```
+We see that the estimated correlation of the predicted shocks is close
+to the actual correlation for the heteroskedasticity-based
+identification schemes. For proxy-IV, the correlation is a (sharp) lower
+bound. All these measures are estimates, and subject to estimation
+uncertainty however. Still, in pratice it is a useful diagnostic tool to
+assess the accuracy of the prediction.
 
 ## Weak instrument test
 
@@ -889,144 +486,58 @@ round(rbind(PredR2 = res2_0$PredR2, realised = realised_r2(res2_0, sim2$eE)), 2)
 implements the generalised minimum eigenvalue test of Lewis and Mertens
 (2025), which is robust to heteroskedasticity and autocorrelation and
 applicable to multiple endogenous regressors and multiple instruments.
-Note that classical Stock-Yogo (2005) test is applicable only for the
-homoskedastic case.
 
-With `details = TRUE`,
-[`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md) and
-[`proxyiv()`](https://dankaufmann.github.io/hetiv/reference/proxyiv.md)
-run the weak instrument tests automatically on the sample of every local
-projection. For a single shock (`E = 1`), the data frame `FirstStage`
-reports, by horizon, the homoskedastic first-stage F statistic (the
-squared t statistic of the instrument; Stock and Yogo, 2005) and the
-robust effective F statistic of Montiel Olea and Pflueger (2013), always
-computed with the HAC (Newey West) covariance estimator, irrespective of
-the `cov_type` used for the standard errors. When the proxy is set to
-zero on control days, the robust statistic should be preferred: the
-homoskedastic F treats the many zero observations as informative and
-overstates the strength of the instrument.
-[`svariv()`](https://dankaufmann.github.io/hetiv/reference/svariv.md)
-reports the same two statistics with `details = TRUE`, using HC0 by
-default. For several shocks (`E > 1`), as in this example, the data
-frame `WeakTest` reports the generalised minimum eigenvalue statistic
-together with its critical values for every shock dimension (`target`),
-horizon `h` and outcome variable `i`. For shock dimension `e`, the test
-is applied to the system with the first `e` policy variables as
-endogenous regressors and the first `e` instruments, and targets the
-coefficient on policy variable `e`. The statistic depends on the horizon
-only through the estimation sample, whereas the critical values may
-differ across outcomes and horizons. The test always uses the HAR (Newey
-West) covariance estimator, irrespective of `cov_type`, and the relative
-bias criterion, which makes the critical values comparable with those of
-Montiel Olea and Pflueger (2013). The test uses a bias tolerance of 10%
-at a significance level of 5%. The estimators also return a `WeakData`
-data frame with the variables expected by
-[`gweakivtest()`](https://dankaufmann.github.io/hetiv/reference/gweakivtest.md)
-for custom tests.
-
-The table below shows the test on impact (`h = 0`) for the third
-variable for each shock and each of the four specifications.
+With `weak_test = TRUE`,
+[`reciv()`](https://dankaufmann.github.io/hetiv/reference/reciv.md) runs
+the weak instrument tests automatically on the sample of every local
+projection. The critical values depend on the outcome variable.
+Therefore, we can perform a test for multiple horizons specifying
+`H_weak` as a positive integer. Note that the weak instrument test
+imposes the recursive restrictions as well and reports the test for the
+target coefficient of interest. We can then look individually at the
+critical values and the test statistics for each horizon and each
+outcome. However, we also obtain, for every shock dimension, the share
+of horizons and outcomes for which the null of weak instruments is not
+rejected.
 
 ``` r
 
-specs <- list(
-  "HET-IV, no controls" = res_het$WeakTest,
-  "HET-IV, with controls" = res_het_X$WeakTest,
-  "Proxy-IV, with controls" = res_proxy$WeakTest,
-  "Proxy-IV, with controls + recursive restriction" = res_proxy_rec$WeakTest
+specs <- data.frame(
+  "Het-IV"   = res_het$shareweak,
+  "Proxy-IV" = res_proxy$shareweak
 )
 
-tab <- do.call(rbind, lapply(names(specs), function(nm) {
-  r <- specs[[nm]][specs[[nm]]$h == 0 & specs[[nm]]$i == 3, ]
-  data.frame(
-    Specification = nm,
-    Shock = r$target,
-    Statistic = round(r$gmin, 2),
-    LM_CV = round(r$cv, 2),
-    Strong = ifelse(r$gmin > r$cv, "Yes", "No"),
-    stringsAsFactors = FALSE
-  )
-}))
+rownames(specs) <- paste0("Shock ", seq_len(E))
 
 knitr::kable(
-  tab,
-  col.names = c(
-    "Specification", "Shock", "Statistic", "LM critical value",
-    "Strong instruments?"
-  ),
+  specs,
+  col.names = c("Het-IV", "Proxy-IV"),
+  row.names = TRUE,
   caption = "Weak instrument test results on impact (Lewis-Mertens generalised minimum eigenvalue test)"
 )
 ```
 
-| Specification | Shock | Statistic | LM critical value | Strong instruments? |
-|:---|---:|---:|---:|:---|
-| HET-IV, no controls | 1 | 50.19 | 14.19 | Yes |
-| HET-IV, no controls | 2 | 18.71 | 26.80 | No |
-| HET-IV, with controls | 1 | 611.74 | 14.19 | Yes |
-| HET-IV, with controls | 2 | 165.28 | 28.70 | Yes |
-| Proxy-IV, with controls | 1 | 181.42 | 14.19 | Yes |
-| Proxy-IV, with controls | 2 | 70.07 | 22.72 | Yes |
-| Proxy-IV, with controls + recursive restriction | 1 | 181.42 | 14.19 | Yes |
-| Proxy-IV, with controls + recursive restriction | 2 | 70.07 | 22.72 | Yes |
+|         | Het-IV | Proxy-IV |
+|:--------|-------:|---------:|
+| Shock 1 |      0 |        0 |
+| Shock 2 |      0 |        0 |
 
 Weak instrument test results on impact (Lewis-Mertens generalised
 minimum eigenvalue test) {.table}
 
-All specifications pass the test for the first shock by a wide margin.
-For the second shock, the specification without controls is affected by
-a weak instrument problem, whereas the correctly specified model passes
-the test. Proxy-IV passes the test for the second shock as well, with a
-smaller margin than HET-IV with controls. Note that this depends on the
-degree of noise used to construct the proxy and does not suggest that
-[`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md) is
-generally superior to
-[`proxyiv()`](https://dankaufmann.github.io/hetiv/reference/proxyiv.md).
-The recursive restriction does not change the test, because the test
-does not depend on the recursive controls: the system for shock `e`
-always contains the first `e` policy variables and instruments. In this
-example, the critical values are around 14 for the first shock (one
-endogenous regressor) and between 23 and 29 for the second shock (two
-endogenous regressors). The latter are close to, or somewhat above, the
-conservative critical value of the simplified HAR test for the
-univariate case by Montiel Olea and Pflueger (2013) and Lewis (2022).
-Both are higher than the common rule of thumb of 10 for the Stock and
-Yogo (2005) test.
-
-Because the critical values may depend on the outcome variable and the
-horizon, it is useful to inspect the full `WeakTest` data frame. The
-following table shows, for HET-IV with controls and the second shock,
-the statistic and the critical value for the third and fourth variables
-at selected horizons.
-
 ``` r
 
-wt <- res_het_X$WeakTest
-wt <- wt[wt$target == 2 & wt$i %in% c(3, 4) & wt$h %in% c(0, 5, 10, 19), ]
-wt$Strong <- ifelse(wt$gmin > wt$cv, "Yes", "No")
 
-knitr::kable(
-  wt[, c("h", "i", "Tobs", "gmin", "cv", "Strong")],
-  digits = 2, row.names = FALSE,
-  col.names = c("Horizon", "Variable", "Obs.", "Statistic", "LM critical value", "Strong instruments?"),
-  caption = "Weak instrument test by horizon and outcome variable (HET-IV with controls, second shock)"
-)
+# To see the details, look at res_het$weaktests and res_het$weakcrits, which gives test statsitics and critical values 
+# for each variable and each horizon. The same applies to res_proxy$weaktests and res_proxy$weakcrits.
 ```
 
-| Horizon | Variable | Obs. | Statistic | LM critical value | Strong instruments? |
-|--------:|---------:|-----:|----------:|------------------:|:--------------------|
-|       0 |        3 |  498 |    165.28 |             28.70 | Yes                 |
-|       5 |        3 |  493 |    170.15 |             27.44 | Yes                 |
-|      10 |        3 |  488 |    170.00 |             27.70 | Yes                 |
-|      19 |        3 |  479 |    157.93 |             26.87 | Yes                 |
-|       0 |        4 |  498 |    165.28 |             28.31 | Yes                 |
-|       5 |        4 |  493 |    170.15 |             27.61 | Yes                 |
-|      10 |        4 |  488 |    170.00 |             27.46 | Yes                 |
-|      19 |        4 |  479 |    157.93 |             27.25 | Yes                 |
+We find that all specifications pass the weak instrument tests. Of
+course, this again depends on the data generating process, the precision
+of the instruments, and the degree of heteroskedasticity in the data
+(see Burri and Kaufmann, 2026b).
 
-Weak instrument test by horizon and outcome variable (HET-IV with
-controls, second shock) {.table style="width:100%;"}
-
-## Constructing a proxy from several series
+## Constructing multi-dimensional proxies from several series
 
 In applications, the proxy is often constructed from a panel of
 high-frequency surprises in several financial market series.
@@ -1058,43 +569,66 @@ surprises[c(3, 17), 5] <- NA # some missing observations
 
 factors <- gss_pca(surprises, n_factors = 2)
 factors
-#> gss_pca: 2 factor(s) [target, path], 50 events x 6 series, 2 missing cells
-#> var explained (PC1..PC2): 77.5%, 19.6%
-#> path loading on 's1' (target restriction, should be 0): 2.90e-17
-#> normalisation: target -> coef 1.000 on 's1'; path -> coef 0.898 on 's2'
+#> gss_pca: 2 factor(s) [target, path], 250 events x 6 series, 2 missing cells
+#> var explained (PC1..PC2): 65.0%, 21.9%
+#> path loading on 's1' (target restriction, should be 0): 1.54e-16
+#> normalisation: target -> coef 1.000 on 's1'; path -> coef 0.852 on 's2'
 #> loadings:
 #>    target  path
-#> s1  0.461 0.000
-#> s2  0.422 0.422
-#> s3  0.318 0.790
-#> s4  0.233 0.941
-#> s5  0.128 1.033
-#> s6  0.093 1.069
+#> s1  0.845 0.000
+#> s2  0.780 0.780
+#> s3  0.528 1.808
+#> s4  0.377 2.088
+#> s5  0.153 2.436
+#> s6  0.067 2.425
 
 # Correlation of the factors with the true event shocks
 round(cor(factors$factors, sim$eE[ev_all, ]), 2)
-#>        [,1] [,2]
-#> target 0.98 0.10
-#> path   0.00 0.99
+#>        [,1]  [,2]
+#> target 0.95 -0.08
+#> path   0.04  0.95
 ```
 
 The factors can be used as proxies in
-[`proxyiv()`](https://dankaufmann.github.io/hetiv/reference/proxyiv.md):
+[`reciv()`](https://dankaufmann.github.io/hetiv/reference/reciv.md):
 place them in a T x 2 matrix `Z` that contains the factors on event days
-and zeros on control days.
+and zeros on control days. For the sake of illustration, we additionally
+impose the recursive zero restriction on the impact matrix.
 
 ``` r
 
 Z_gss <- matrix(0, nrow = Nobs, ncol = 2)
 Z_gss[ev_all, ] <- factors$factors
 
-res_proxy_gss <- proxyiv(
-  y = y_data, O = y_data, Z = Z_gss, Ind = Ind,
-  P = P, H = H, E = E, details = TRUE
+res_proxy_gss <- reciv(
+  y       = y_data,
+  O       = y_data,
+  Z       = Z_gss,
+  P       = 2,
+  instrument = "proxy",
+  recursive = TRUE,
+  Ind     = Ind,
+  H       = H,
+  E       = E,
+  norm    = 1
 )
-round(res_proxy_gss$PredR2, 2)
-#> [1] 0.76 0.72
+
+plots_vs_true <- plotirf(
+  IRF    = list(res_proxy_gss, irf_theory),
+  HTick  = 5,
+  Labels = var_labels,
+  ci     = 0.90,
+  names  = c("Proxy-IV with using GSS factors", "True"),
+  legend = TRUE
+)
+
+invisible(arrangeirf(
+  plots_vs_true, E = E, N = N, nRows = 2,
+  title = paste0("Proxy-IV using GSS factors vs true IRF — Shock ", seq_len(E), " (90% CI)")
+))
 ```
+
+![](hetiv-introduction_files/figure-html/gss-proxy-1.png)![](hetiv-introduction_files/figure-html/gss-proxy-2.png)
 
 ## References
 

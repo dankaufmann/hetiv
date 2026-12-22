@@ -275,6 +275,8 @@ SVAR
   : Estimate impulse responses via a proxy SVAR (SVAR-IV)
 - [`iv_fast()`](https://dankaufmann.github.io/hetiv/reference/iv_fast.md)
   : Fast two-stage least squares for many outcomes
+- [`ols_fast()`](https://dankaufmann.github.io/hetiv/reference/ols_fast.md)
+  : Fast OLS for many outcomes with shared regressors
 
 ## Weak instrument test
 

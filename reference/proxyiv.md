@@ -336,6 +336,7 @@ res <- proxyiv(
   y = y, O = y, Z = Z, Ind = Ind, P = 1, H = 3,
   details = TRUE
 )
+#> Warning: proxyiv() is deprecated; use reciv() instead.
 dim(res$irf)
 #> [1] 3 2 1
 ```

@@ -60,5 +60,6 @@ if (requireNamespace("vars", quietly = TRUE)) {
   for (t in 2:200) Y[t, ] <- 0.5 * Y[t - 1, ] + Y[t, ]
   lag_opt(Y, lag.max = 4)
 }
+#> Warning: lag_opt() is deprecated; use automatic lag selection in reciv() instead.
 #> [1] 1
 ```

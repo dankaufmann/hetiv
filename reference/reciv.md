@@ -4,14 +4,11 @@ Estimates impulse response functions (IRFs) by instrumental-variable
 local projections (Jorda, 2005; Stock and Watson, 2018), with
 identification through external instruments (`instrument = "proxy"`) or
 through heteroskedasticity between policy event days and control days
-(`instrument = "het"`; Rigobon and Sack, 2004). Optionally imposes
-recursive zero restrictions across shock dimensions (Burri and Kaufmann,
-2026b), predicts the shocks and tests for weak instruments (Lewis and
-Mertens, 2025). The function combines
-[`proxyiv()`](https://dankaufmann.github.io/hetiv/reference/proxyiv.md)
-and [`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md)
-in one interface and is faster, because all horizons and outcome
-variables are estimated in one step on a common sample with
+(`instrument = "het"`; Rigobon and Sack, 2004) or internal instruments
+(`instrument = "int"`). Optionally imposes recursive zero restrictions
+across shock dimensions (Burri and Kaufmann, 2026b), predicts the shocks
+and tests for weak instruments (Lewis and Mertens, 2025). All horizons
+and outcome variables are estimated in one step on a common sample with
 [`iv_fast()`](https://dankaufmann.github.io/hetiv/reference/iv_fast.md).
 
 ## Usage
@@ -23,17 +20,18 @@ reciv(
   Z,
   X = NULL,
   P = 1,
+  ic = NULL,
   instrument = "proxy",
   Ind,
   E = 1,
-  recursive = FALSE,
+  recursive = TRUE,
   H = 10,
   norm = 1,
   cum = FALSE,
   cov_type = "HC3",
   shock_pred = TRUE,
   weak_test = TRUE,
-  H_weak = 5
+  H_weak = 2
 )
 ```
 
@@ -58,9 +56,12 @@ reciv(
   Numeric matrix of instruments (T x E), one column per shock dimension.
   For `instrument = "proxy"`: the external instruments (proxies); policy
   event days with a missing proxy are dropped from the identification
-  sample. For `instrument = "het"`: the variables whose change in
-  variance between control and policy event days identifies the shocks,
-  typically `y[, 1:E]`; see Details.
+  sample. For `instrument = "int"`: the internal instruments (observed
+  shocks); lags for shocks are added; policy event days with a missing
+  internal instrument are dropped from the identification sample. For
+  `instrument = "het"`: the variables whose change in variance between
+  control and policy event days identifies the shocks, typically
+  `y[, 1:E]`.
 
 - X:
 
@@ -72,12 +73,19 @@ reciv(
 - P:
 
   Integer. Lag order for the information set `O`. Default `1`. Set to
-  `0` for no lags (controls are the constant and `X` only).
+  `0` for no lags (controls are the constant and `X` only). If ic is
+  specified then P is the maximum lag order.
+
+- ic:
+
+  Information criterion for lag order selection. Default `AIC`. Other
+  options are `BIC`.
 
 - instrument:
 
-  Identification scheme: `"proxy"` (default) for external instruments or
-  `"het"` for heteroskedasticity-based instruments.
+  Identification scheme: `"proxy"` (default) for external instruments,
+  `"int"` for internal instruments or `"het"` for
+  heteroskedasticity-based instruments.
 
 - Ind:
 
@@ -87,10 +95,10 @@ reciv(
 
   - `1` Policy day (event)
 
-  - `2` Contaminated control day (excluded from estimation)
+  - `NA` Contaminated control day (excluded from estimation)
 
-  Missing values are treated like `2`. With `instrument = "proxy"`
-  control days are not used.
+  With `instrument = "proxy"` or `instrument = "int"` control days are
+  not used.
 
 - E:
 
@@ -100,15 +108,14 @@ reciv(
 
 - recursive:
 
-  Logical. If `TRUE`, imposes recursive zero restrictions across shock
-  dimensions: for shock `e > 1`, the endogenous variables
+  Logical. If `TRUE`(default), imposes recursive zero restrictions
+  across shock dimensions: for shock `e > 1`, the endogenous variables
   `y[, 1:(e - 1)]` are added as regressors and instrumented by the
   instruments of dimensions `1, ..., e - 1`. This implies that shock `e`
   has no impact effect on the endogenous variables of dimensions
-  `1, ..., e - 1`. If `FALSE` (default), every instrument is assumed to
-  be valid for its own shock dimension without further restrictions.
-  With `instrument = "het"` and `E > 1`, `recursive = FALSE` gives a
-  warning.
+  `1, ..., e - 1`. If `FALSE`, every instrument is assumed to be valid
+  for its own shock dimension without further restrictions. With
+  `instrument = "het"` and `E > 1`, `recursive = FALSE` gives a warning.
 
 - H:
 
@@ -132,8 +139,7 @@ reciv(
   Covariance estimator for local-projection standard errors: `"HC3"`
   (default), `"HC0"`, `"HC1"` or `"HC2"` for heteroskedasticity-robust
   standard errors or `"NW"` for Newey-West HAC standard errors
-  (automatic lag selection, no prewhitening, finite-sample adjustment;
-  see
+  (automatic lag selection, prewhitening, finite-sample adjustment; see
   [`iv_fast()`](https://dankaufmann.github.io/hetiv/reference/iv_fast.md)).
   `"HC3"` is the default because Montiel Olea et al. (2025) show that
   heteroskedasticity-robust standard errors suffice for local-projection
@@ -159,7 +165,7 @@ reciv(
 - H_weak:
 
   Integer. Number of horizons (`0, ..., H_weak - 1`) for which the weak
-  instrument test is computed. Default `5`. Values larger than `H` are
+  instrument test is computed. Default `2`. Values larger than `H` are
   set to `H`. Only used with `weak_test = TRUE`.
 
 ## Value
@@ -191,7 +197,8 @@ A named list. Always contains:
 
 - `instrument`:
 
-  Character string `"proxy-IV"` or `"heteroskedasticity-IV"`.
+  Character string `"proxy-IV"` or `"heteroskedasticity-IV"` or
+  `"internal-IV"`.
 
 With `instrument = "het"`, additionally contains:
 
@@ -280,12 +287,12 @@ the information set. Two samples are used:
 
 - The *identification sample* contains the days on which the impulse
   responses are estimated: policy event days (`Ind == 1`) for
-  `instrument = "proxy"`, policy event and control days (`Ind == 1` or
-  `Ind == 0`) for `instrument = "het"`. A day enters only if the outcome
-  variables at all horizons `0, ..., H - 1`, the information set and the
-  instruments are available, so that the responses at all horizons are
-  estimated on a common sample. The last `H - 1` observations are
-  therefore never used.
+  `instrument = "proxy"` and `instrument = "int"`, policy event and
+  control days (`Ind == 1` or `Ind == 0`) for `instrument = "het"`. A
+  day enters only if the outcome variables at all horizons
+  `0, ..., H - 1`, the information set and the instruments are
+  available, so that the responses at all horizons are estimated on a
+  common sample. The last `H - 1` observations are therefore never used.
 
 - The *prediction sample* contains the same type of days, but requires
   only the outcome variables at horizon 0 and the information set. It is
@@ -293,11 +300,7 @@ the information set. Two samples are used:
   predicted on days without an instrument or close to the end of the
   sample.
 
-Days with `Ind == 2` or `Ind == NA` are excluded from both samples. Note
-that, in contrast to
-[`proxyiv()`](https://dankaufmann.github.io/hetiv/reference/proxyiv.md),
-control days do not enter the proxy-IV regressions even if the proxy is
-set to zero on these days.
+Days with `Ind == NA` are excluded from both samples.
 
 **Instruments.** With `instrument = "proxy"`, column `e` of `Z` is the
 instrument for the endogenous variable `y[, e]`. With
@@ -307,19 +310,19 @@ the instrument is
 `(1[Ind == 1] * Tt / Tp - 1[Ind == 0] * Tt / Tc) * zu`, where `Tp`, `Tc`
 and `Tt = Tp + Tc` are the numbers of policy event days, control days
 and both in the identification sample. The standard choice is
-`Z = y[, 1:E]`, which gives the heteroskedasticity-based instrument of
-[`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md). The
-estimates coincide with those of
-[`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md) for
-`H = 1` and differ slightly for `H > 1`, because
-[`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md) uses
-a different sample at every horizon.
+`Z = y[, 1:E]`, which gives the heteroskedasticity-based instrument
+following Rigobon and Sack (2004). However, one may also use
+high-frequency-based instruments and low-frequency variables as
+endogenous variables. With `instrument = "int"`, column `e` of `Z` is
+the internal instrument treated as an observed shock variable.
 
 **Identification with `E > 1`.** Identification can be order-dependent:
 the column order of `y` defines the endogenous variables and
 normalizations, the column order of `Z` assigns instruments to shock
 dimensions, and `recursive = TRUE` imposes zero restrictions in that
-order.
+order. Which additional restrictions are imposed depends on the
+identification scheme (see, e.g., Mertens and Ravn, 2013, Burri and
+Kaufmann, 2026b).
 
 **Shock prediction.** With `shock_pred = TRUE`, the shocks are predicted
 by a linear projection on the residuals of the outcome variables at

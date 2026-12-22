@@ -92,10 +92,12 @@ University of Neuchatel.
 Psi <- matrix(c(1, 0.5), nrow = 2)
 SigR <- diag(c(0.5, 0.5))
 prediction_corr(Psi, SigR)
+#> Warning: prediction_corr() is deprecated; use shock prediction in reciv() instead.
 #> [1] 0.7142857
 
 # Psi normalised to unit impact; the shock has variance 4
 Sig <- SigR + 4 * Psi %*% t(Psi)
 prediction_corr(Psi, SigR, Sig = Sig)
+#> Warning: prediction_corr() is deprecated; use shock prediction in reciv() instead.
 #> [1] 0.9090909
 ```

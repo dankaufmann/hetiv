@@ -257,6 +257,7 @@ y <- matrix(rnorm(80), ncol = 2)
 Ind <- rep(0L, nrow(y))
 Ind[seq(5, nrow(y), by = 5)] <- 1L
 res <- recols(y = y, O = y, Ind = Ind, P = 1, H = 3, E = 2)
+#> Warning: recols() is deprecated; use reciv() instead.
 res$irf[1, , ] # impact responses: unit diagonal, zero above it
 #>           [,1]         [,2]
 #> [1,] 1.0000000 5.551115e-17

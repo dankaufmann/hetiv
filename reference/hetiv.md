@@ -330,7 +330,9 @@ y <- matrix(rnorm(80), ncol = 2)
 Ind <- rep(0L, nrow(y))
 Ind[seq(5, nrow(y), by = 5)] <- 1L
 res <- hetiv(y = y, O = y, Ind = Ind, P = 1, H = 3, details = TRUE)
+#> Warning: hetiv() is deprecated; use reciv() instead.
 #> Warning: Some estimated shock variances are negative (weak heteroskedasticity); using absolute values for scaling.
+#> Warning: prediction_corr() is deprecated; use shock prediction in reciv() instead.
 dim(res$irf)
 #> [1] 3 2 1
 ```

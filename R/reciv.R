@@ -28,7 +28,7 @@
 #'     predicted on days without an instrument or close to the end of the
 #'     sample.
 #' }
-#' Days with `Ind == 2` or `Ind == NA` are excluded from both samples. 
+#' Days with `Ind == NA` are excluded from both samples. 
 #'
 #' **Instruments.** With `instrument = "proxy"`, column `e` of `Z` is the
 #' instrument for the endogenous variable `y[, e]`. With `instrument = "het"`,
@@ -72,17 +72,19 @@
 #'   (default). May include a time trend or seasonal dummies. Included as-is
 #'   (no lags). A constant is always included and must not be part of `X`.
 #' @param P Integer. Lag order for the information set `O`. Default `1`. Set to
-#'   `0` for no lags (controls are the constant and `X` only).
+#'   `0` for no lags (controls are the constant and `X` only). If ic is specified
+#'   then P is the maximum lag order. 
+#' @param ic Information criterion for lag order selection. Default `AIC`.
+#'   Other options are `BIC`.
 #' @param instrument Identification scheme: `"proxy"` (default) for external
 #'   instruments or `"het"` for heteroskedasticity-based instruments.
 #' @param Ind Integer vector of length T, event indicator:
 #'   \itemize{
 #'     \item `0` Control day (no event)
 #'     \item `1` Policy day (event)
-#'     \item `2` Contaminated control day (excluded from estimation)
+#'     \item `NA` Contaminated control day (excluded from estimation)
 #'   }
-#'   Missing values are treated like `2`. With `instrument = "proxy"` control
-#'   days are not used.
+#'   With `instrument = "proxy"` control days are not used.
 #' @param E Integer. Number of shock dimensions to identify. Default `1`. Must
 #'   equal the number of columns of `Z` and cannot exceed the number of columns
 #'   of `y`.
@@ -238,7 +240,7 @@
 #' res$irf[, , 1]
 #'
 #' @export
-reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variables
+reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variables
                   instrument = "proxy", Ind, E = 1, recursive = FALSE,  # Identification
                   H = 10, norm = 1, cum = FALSE, cov_type = "HC3",      # IRFs
                   shock_pred = TRUE, weak_test = TRUE, H_weak = 2       # Additional results
@@ -394,8 +396,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
   # for event days, if we have the instrument and if there are no missings in the
   # outcome variables and the controls. Note that we use all horizons in y (depVars)
   # to ensure that all dynamic causal effects are estimated on a common sample
-  smpl_ident <- IndUse &
-    complete.cases(Data[, c(yVars, depVars, infoVars, ivVars), drop = FALSE])
+  smpl_ident <- IndUse & complete.cases(Data[, c(yVars, depVars, infoVars, ivVars), drop = FALSE])
   Tident <- sum(smpl_ident)
 
   # Number of policy event and control days in the identification sample
@@ -425,7 +426,39 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
   }
 
   # --------------------------------------------------------------------------------
-  # 3) Create auxiliary variables used for instruments, predictions and R2
+  # 3) Determine optimal lag length if information criterion is specified
+  # --------------------------------------------------------------------------------
+  # Determined optimal lag-length on the prediction sample (potentially different
+  # from identification sample)
+  if(!is.null(ic) && P > 0){ 
+    ic    <- .check_choice(ic, "ic", c("AIC", "BIC"))
+    crit  <- numeric(P)
+    Ydep  <- as.matrix(Data[smpl_pred, yVars, drop = FALSE])
+    
+    for(p in 1:P){
+
+      lagVars <- paste0("o", rep(seq_len(M), each = p), ".l", rep(seq_len(p), times = M))
+      Xctrl   <- cbind(as.matrix(Data[smpl_pred, c(xVars, lagVars), drop = FALSE]), const = 1)
+
+      res_ols <- ols_fast(Ydep, Xctrl, se = FALSE, ic = TRUE, ic_cols = NULL)
+
+      crit[p] <- res_ols$ic[[ic]]
+      
+    }
+
+    # Find minimum of the information criterion and set P accordingly
+    P_max    <- P
+    P_opt    <- which.min(crit)
+    P        <- P_opt
+    infoVars <- c(paste0("o", rep(seq_len(M), each = P), ".l", rep(seq_len(P), times = M)), xVars)
+
+    print(paste0("Optimal lag length according to ", ic, ": P = ", P_opt))
+    
+  }
+
+
+  # --------------------------------------------------------------------------------
+  # 4) Create auxiliary variables used for instruments, predictions and R2
   # --------------------------------------------------------------------------------
   # W = [1, O, X]; residualise outcomes and instruments on the information set
   W0 <- cbind(const = 1, as.matrix(Data[, infoVars, drop = FALSE]))
@@ -472,7 +505,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
   }
 
   # --------------------------------------------------------------------------------
-  # 4) Create instruments
+  # 5) Create instruments
   # --------------------------------------------------------------------------------
   # Nothing to do here for proxy-IV. Create heteroskedasticity-based instruments
   if (instrument == "het") {
@@ -482,7 +515,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
   }
 
   # --------------------------------------------------------------------------------
-  # 5) Estimate IRFs for e = 1,...,E and h = 1,...,H
+  # 6) Estimate IRFs for e = 1,...,E and h = 1,...,H
   # --------------------------------------------------------------------------------
   irf <- array(NA_real_, dim = c(H, N, E), dimnames = list(0:(H - 1), yVars, seq_len(E)))
   se  <- array(NA_real_, dim = c(H, N, E), dimnames = list(0:(H - 1), yVars, seq_len(E)))
@@ -506,8 +539,8 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
     Xreg  <- cbind(as.matrix(Data[smpl_ident, endoVar, drop = FALSE]), Xctrl)
     Zinst <- cbind(as.matrix(Data[smpl_ident, instVar, drop = FALSE]), Xctrl)
 
-    # Newey-West settings follow the other estimators of the package
-    # (no prewhitening, finite-sample adjustment)
+    # Newey-West settings only relevant if cov_type = "NW". Prewhetening and other settings
+    # follow default in sandwich package
     iv_est <- iv_fast(Ydep, Xreg, Zinst, vcov_type = cov_type, nw_prewhite = TRUE)
 
     # Collect the results: coefficient on the endogenous variable of dimension e
@@ -528,11 +561,11 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
   }
 
   # --------------------------------------------------------------------------------
-  # 6) Perform weak instrument tests
+  # 7) Perform weak instrument tests
   # --------------------------------------------------------------------------------
   if (weak_test) {
 
-    # Default setting inference type
+    # Default setting inference type. Default is EHW if HC0,...HC3
     cov_weak <- if (cov_type == "NW") "NW" else "EHW"
 
     weaktests <- array(NA_real_, dim = c(H_weak, N, E), dimnames = list(0:(H_weak - 1), yVars, seq_len(E)))
@@ -577,7 +610,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
   }
 
   # --------------------------------------------------------------------------------
-  # 7) Compute predictions and R2
+  # 8) Compute predictions and R2
   # --------------------------------------------------------------------------------
   if (shock_pred) {
 
@@ -600,12 +633,18 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
       }
     }
     if (instrument == "het") {
+
+      # Only predict shocks for the prediction sample and for policy events
+      Upred <- U
+      Upred[!smpl_pred | !IndP, ] <- NA
+
       # Predict shocks using linear projection
-      predictions <- predict_shocks(SigP_pred, SigC_pred, Psi = Psi1, ut = U, scale = TRUE)
+      predictions <- predict_shocks(SigP_pred, SigC_pred, Psi = Psi1, ut = Upred, scale = TRUE)
 
       # Compute R2 based on heteroskedasticity following BK (2026)
       tol <- sqrt(.Machine$double.eps)
-      ginvPsi      <- MASS::ginv((t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol) %*% Psi1)) %*% t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol)
+      #ginvPsi      <- MASS::ginv((t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol) %*% Psi1)) %*% t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol)
+      ginvPsi      <- MASS::ginv((t(Psi1) %*% Psi1)) %*% t(Psi1) 
       SigEps_tilde <- ginvPsi %*% (SigP_ident - SigC_ident) %*% t(ginvPsi)
       var_tilde    <- diag(SigEps_tilde)
 
@@ -627,7 +666,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
   }
 
   # --------------------------------------------------------------------------------
-  # 8) Return results
+  # 9) Return results
   # --------------------------------------------------------------------------------
   # Results that are always returned
   results <- list(irf = irf, se = se, Tident = Tident, Psi1 = Psi1, SigP_ident = SigP_ident, instrument = "proxy-IV")
@@ -665,5 +704,15 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1,                      # Variab
     results$shareweak <- shareweak
   }
 
+  # Add results optimal lag length
+  if(!is.null(ic) && P_max > 0){
+    results$P_max <- P_max
+    results$P_opt <- P_opt
+    results$ic    <- ic
+    results$crit  <- crit
+  }else{
+    results$P <- P
+  }
+
   return(results)
-}
+  }

@@ -10,6 +10,7 @@ reciv(
   Z,
   X = NULL,
   P = 1,
+  ic = NULL,
   instrument = "proxy",
   Ind,
   E = 1,
@@ -20,7 +21,7 @@ reciv(
   cov_type = "HC3",
   shock_pred = TRUE,
   weak_test = TRUE,
-  H_weak = 5
+  H_weak = 2
 )
 }
 \arguments{
@@ -39,14 +40,18 @@ dimension. For \code{instrument = "proxy"}: the external instruments (proxies);
 policy event days with a missing proxy are dropped from the identification
 sample. For \code{instrument = "het"}: the variables whose change in variance
 between control and policy event days identifies the shocks, typically
-\code{y[, 1:E]}; see Details.}
+\code{y[, 1:E]}.}
 
 \item{X}{Numeric matrix of deterministic variables (T x K), or \code{NULL}
 (default). May include a time trend or seasonal dummies. Included as-is
 (no lags). A constant is always included and must not be part of \code{X}.}
 
 \item{P}{Integer. Lag order for the information set \code{O}. Default \code{1}. Set to
-\code{0} for no lags (controls are the constant and \code{X} only).}
+\code{0} for no lags (controls are the constant and \code{X} only). If ic is specified
+then P is the maximum lag order.}
+
+\item{ic}{Information criterion for lag order selection. Default \code{AIC}.
+Other options are \code{BIC}.}
 
 \item{instrument}{Identification scheme: \code{"proxy"} (default) for external
 instruments or \code{"het"} for heteroskedasticity-based instruments.}
@@ -55,10 +60,9 @@ instruments or \code{"het"} for heteroskedasticity-based instruments.}
 \itemize{
 \item \code{0} Control day (no event)
 \item \code{1} Policy day (event)
-\item \code{2} Contaminated control day (excluded from estimation)
+\item \code{NA} Contaminated control day (excluded from estimation)
 }
-Missing values are treated like \code{2}. With \code{instrument = "proxy"} control
-days are not used.}
+With \code{instrument = "proxy"} control days are not used.}
 
 \item{E}{Integer. Number of shock dimensions to identify. Default \code{1}. Must
 equal the number of columns of \code{Z} and cannot exceed the number of columns
@@ -87,7 +91,7 @@ variables. Default \code{FALSE}.}
 \item{cov_type}{Covariance estimator for local-projection standard errors:
 \code{"HC3"} (default), \code{"HC0"}, \code{"HC1"} or \code{"HC2"} for
 heteroskedasticity-robust standard errors or \code{"NW"} for Newey-West HAC
-standard errors (automatic lag selection, no prewhitening, finite-sample
+standard errors (automatic lag selection, prewhitening, finite-sample
 adjustment; see \code{\link[=iv_fast]{iv_fast()}}). \code{"HC3"} is the default because Montiel Olea
 et al. (2025) show that heteroskedasticity-robust standard errors suffice
 for local-projection impulse responses under weak conditions. Note that
@@ -105,7 +109,7 @@ dimension, outcome variable and the first \code{H_weak} horizons. This is the
 slowest part of the function.}
 
 \item{H_weak}{Integer. Number of horizons (\verb{0, ..., H_weak - 1}) for which
-the weak instrument test is computed. Default \code{5}. Values larger than \code{H}
+the weak instrument test is computed. Default \code{2}. Values larger than \code{H}
 are set to \code{H}. Only used with \code{weak_test = TRUE}.}
 }
 \value{
@@ -177,8 +181,7 @@ heteroskedasticity between policy event days and control days
 (\code{instrument = "het"}; Rigobon and Sack, 2004). Optionally imposes recursive
 zero restrictions across shock dimensions (Burri and Kaufmann, 2026b),
 predicts the shocks and tests for weak instruments (Lewis and Mertens,
-2025). The function combines \code{\link[=proxyiv]{proxyiv()}} and \code{\link[=hetiv]{hetiv()}} in one interface and
-is faster, because all horizons and outcome variables are estimated in
+2025). All horizons and outcome variables are estimated in
 one step on a common sample with \code{\link[=iv_fast]{iv_fast()}}.
 }
 \details{
@@ -199,9 +202,7 @@ at least as long as the identification sample, so that shocks can be
 predicted on days without an instrument or close to the end of the
 sample.
 }
-Days with \code{Ind == 2} or \code{Ind == NA} are excluded from both samples. Note
-that, in contrast to \code{\link[=proxyiv]{proxyiv()}}, control days do not enter the proxy-IV
-regressions even if the proxy is set to zero on these days.
+Days with \code{Ind == NA} are excluded from both samples.
 
 \strong{Instruments.} With \code{instrument = "proxy"}, column \code{e} of \code{Z} is the
 instrument for the endogenous variable \code{y[, e]}. With \code{instrument = "het"},
@@ -210,9 +211,9 @@ set on the identification sample (\code{zu}), and the instrument is
 \code{(1[Ind == 1] * Tt / Tp - 1[Ind == 0] * Tt / Tc) * zu}, where \code{Tp}, \code{Tc}
 and \code{Tt = Tp + Tc} are the numbers of policy event days, control days and
 both in the identification sample. The standard choice is \code{Z = y[, 1:E]},
-which gives the heteroskedasticity-based instrument of \code{\link[=hetiv]{hetiv()}}. The
-estimates coincide with those of \code{\link[=hetiv]{hetiv()}} for \code{H = 1} and differ slightly
-for \code{H > 1}, because \code{\link[=hetiv]{hetiv()}} uses a different sample at every horizon.
+which gives the heteroskedasticity-based instrument following Rigobon and Sack (2004).
+However, one may also use high-frequency-based instruments and low-frequency
+variables as endogenous variables.
 
 \strong{Identification with \code{E > 1}.} Identification can be order-dependent: the
 column order of \code{y} defines the endogenous variables and normalizations, the

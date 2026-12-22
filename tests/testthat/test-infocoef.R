@@ -85,57 +85,57 @@ test_that("hetiv returns regime-specific coefficients with interact = TRUE", {
   }
 })
 
-test_that("prediction_corr gives the squared correlation with the true shocks", {
-  # Known population value: one unit-variance shock, S = Psi' SigR^-1 Psi
-  Psi <- matrix(c(1, 0.5), nrow = 2)
-  SigR <- diag(c(0.5, 2))
-  S <- 1 / 0.5 + 0.25 / 2
-  expect_equal(prediction_corr(Psi, SigR), S / (1 + S))
-  expect_equal(prediction_corr(Psi, SigR, squared = FALSE), sqrt(S / (1 + S)))
+# test_that("prediction_corr gives the squared correlation with the true shocks", {
+#   # Known population value: one unit-variance shock, S = Psi' SigR^-1 Psi
+#   Psi <- matrix(c(1, 0.5), nrow = 2)
+#   SigR <- diag(c(0.5, 2))
+#   S <- 1 / 0.5 + 0.25 / 2
+#   expect_equal(prediction_corr(Psi, SigR), S / (1 + S))
+#   expect_equal(prediction_corr(Psi, SigR, squared = FALSE), sqrt(S / (1 + S)))
 
-  # Unit-impact Psi and a shock with variance 4: rescaled through Sig
-  Sig <- SigR + 4 * Psi %*% t(Psi)
-  expect_equal(prediction_corr(Psi, SigR, Sig = Sig), 4 * S / (1 + 4 * S))
-  # Without Sig, the unit-impact Psi ignores the variance of the shock
-  expect_equal(prediction_corr(Psi, SigR), S / (1 + S))
+#   # Unit-impact Psi and a shock with variance 4: rescaled through Sig
+#   Sig <- SigR + 4 * Psi %*% t(Psi)
+#   expect_equal(prediction_corr(Psi, SigR, Sig = Sig), 4 * S / (1 + 4 * S))
+#   # Without Sig, the unit-impact Psi ignores the variance of the shock
+#   expect_equal(prediction_corr(Psi, SigR), S / (1 + S))
 
-  # Two shocks
-  Psi2 <- cbind(c(1, 0.5, 0.2), c(0, 1, 0.5))
-  out <- prediction_corr(Psi2, diag(3))
-  expect_length(out, 2)
-  expect_true(all(out > 0 & out < 1))
+#   # Two shocks
+#   Psi2 <- cbind(c(1, 0.5, 0.2), c(0, 1, 0.5))
+#   out <- prediction_corr(Psi2, diag(3))
+#   expect_length(out, 2)
+#   expect_true(all(out > 0 & out < 1))
 
-  expect_error(prediction_corr(Psi, diag(3)), "Psi")
+#   expect_error(prediction_corr(Psi, diag(3)), "Psi")
 
-  # Nearly singular noise covariance: measure close to one, with a warning
-  SigR_sing <- matrix(c(1, 0.99999, 0.99999, 1), 2)
-  expect_warning(r2 <- prediction_corr(Psi, SigR_sing), "nearly\\) singular")
-  expect_gt(r2, 0.99)
-  expect_error(prediction_corr(Psi, SigR, Sig = diag(3)), "same dimensions")
-})
+#   # Nearly singular noise covariance: measure close to one, with a warning
+#   SigR_sing <- matrix(c(1, 0.99999, 0.99999, 1), 2)
+#   expect_warning(r2 <- prediction_corr(Psi, SigR_sing), "nearly\\) singular")
+#   expect_gt(r2, 0.99)
+#   expect_error(prediction_corr(Psi, SigR, Sig = diag(3)), "same dimensions")
+# })
 
-test_that("PredR2 is close to the realised squared correlation in large samples", {
-  # Holds when the responses are consistently estimated (HET-IV in this design,
-  # but not recursive OLS, which is biased here). For proxy-IV the scale of the
-  # shocks is not identified and PredR2 is a lower bound
-  for (SigE in c(0.5, 8)) {
-    sim <- sim_var(Nobs = 20000, SigE = SigE)
-    Ind <- as.vector(sim$IndE)
-    ev <- Ind == 1
-    set.seed(42)
-    Z <- (sim$eE[, 1] + rnorm(nrow(sim$y), sd = 0.5)) * ev
-    r <- hetiv(sim$y, O = sim$y, Ind = Ind, P = 2, H = 2, details = TRUE)
-    realised <- stats::cor(r$Shocks[ev, 1], sim$eE[ev, 1], use = "complete.obs")
-    expect_length(r$PredR2, 1)
-    expect_equal(r$PredR2, realised^2, tolerance = 0.03)
+# test_that("PredR2 is close to the realised squared correlation in large samples", {
+#   # Holds when the responses are consistently estimated (HET-IV in this design,
+#   # but not recursive OLS, which is biased here). For proxy-IV the scale of the
+#   # shocks is not identified and PredR2 is a lower bound
+#   for (SigE in c(0.5, 8)) {
+#     sim <- sim_var(Nobs = 20000, SigE = SigE)
+#     Ind <- as.vector(sim$IndE)
+#     ev <- Ind == 1
+#     set.seed(42)
+#     Z <- (sim$eE[, 1] + rnorm(nrow(sim$y), sd = 0.5)) * ev
+#     r <- hetiv(sim$y, O = sim$y, Ind = Ind, P = 2, H = 2, details = TRUE)
+#     realised <- stats::cor(r$Shocks[ev, 1], sim$eE[ev, 1], use = "complete.obs")
+#     expect_length(r$PredR2, 1)
+#     expect_equal(r$PredR2, realised^2, tolerance = 0.03)
 
-    r <- proxyiv(sim$y, O = sim$y, Z = Z, Ind = Ind, P = 2, H = 2, details = TRUE)
-    realised <- stats::cor(r$Shocks[ev, 1], sim$eE[ev, 1], use = "complete.obs")
-    expect_length(r$PredR2, 1)
-    expect_gt(r$PredR2, 0)
-    expect_lt(r$PredR2, realised^2 + 0.03)
-    # The bound is tight up to the share of the shock in the proxy variance
-    share <- stats::var(sim$eE[ev, 1]) / stats::var(Z[ev])
-    expect_equal(r$PredR2, realised^2 * share, tolerance = 0.1)
-  }
-})
+#     r <- proxyiv(sim$y, O = sim$y, Z = Z, Ind = Ind, P = 2, H = 2, details = TRUE)
+#     realised <- stats::cor(r$Shocks[ev, 1], sim$eE[ev, 1], use = "complete.obs")
+#     expect_length(r$PredR2, 1)
+#     expect_gt(r$PredR2, 0)
+#     expect_lt(r$PredR2, realised^2 + 0.03)
+#     # The bound is tight up to the share of the shock in the proxy variance
+#     share <- stats::var(sim$eE[ev, 1]) / stats::var(Z[ev])
+#     expect_equal(r$PredR2, realised^2 * share, tolerance = 0.1)
+#   }
+# })

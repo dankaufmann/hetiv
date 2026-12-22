@@ -143,6 +143,10 @@
 recols <- function(y, O, X = NULL, Ind, P, H, E = 1, norm = 1,
                    cum = FALSE, cov_type = "HC3", hpredict = 0,
                    pooled = FALSE, details = FALSE, models = FALSE) {
+  
+   .Deprecated("reciv", package = "hetiv", msg = "recols() is deprecated; use reciv() instead.")
+  
+  
   args <- .validate_estimator_inputs(
     y = y, O = O, X = X, Ind = Ind, P = P, H = H, E = E, norm = norm,
     cum = cum, cov_type = cov_type, hpredict = hpredict, pooled = pooled
@@ -309,7 +313,7 @@ recols <- function(y, O, X = NULL, Ind, P, H, E = 1, norm = 1,
           OLS.mod <- lm(as.formula(myFormula, env = baseenv()), data = DataOLS)
           OLS.vcov <- withCallingHandlers(
             if (cov_type == "NW") {
-              sandwich::NeweyWest(OLS.mod, prewhite = FALSE, adjust = TRUE)
+              sandwich::NeweyWest(OLS.mod, prewhite = TRUE, adjust = TRUE)
             } else {
               sandwich::vcovHC(OLS.mod, type = "HC3")
             },

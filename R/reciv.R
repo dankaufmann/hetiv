@@ -610,8 +610,9 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
 
   # Impose user-defined normalization on the irfs
   for (e in seq_len(E)) {
-    irf[, , e] <- irf[, , e] / irf[1, e, e] * norm[e]
-    se[, , e]  <- se[, , e] / abs(irf[1, e, e]) * abs(norm[e])
+    irf1ee     <- irf[1, e, e]
+    irf[, , e] <- irf[, , e] / irf1ee * norm[e]
+    se[, , e]  <- se[, , e] / abs(irf1ee) * abs(norm[e])
   }
 
   # --------------------------------------------------------------------------------

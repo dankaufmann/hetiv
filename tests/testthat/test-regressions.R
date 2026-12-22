@@ -112,8 +112,8 @@ test_that("computeirf computes cumulated responses", {
 
 test_that("predict_shocks accepts one-shock impact vectors", {
   out <- predict_shocks(
-    Sig = diag(2),
-    SigR = diag(c(0.5, 0.5)),
+    SigP = diag(2),
+    SigC = diag(c(0.5, 0.5)),
     Psi = c(1, 0.5),
     ut = matrix(rnorm(20), ncol = 2),
     scale = TRUE
@@ -125,8 +125,8 @@ test_that("predict_shocks accepts one-shock impact vectors", {
 test_that("predict_shocks validates dimensions", {
   expect_error(
     predict_shocks(
-      Sig = diag(2),
-      SigR = diag(2),
+      SigP = diag(2),
+      SigC = diag(2),
       Psi = matrix(1, 3, 1),
       ut = matrix(rnorm(20), ncol = 2)
     ),

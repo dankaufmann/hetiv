@@ -208,6 +208,10 @@ proxyiv <- function(y, O, Z, X = NULL, Ind, P, H, E = 1, norm = 1,
                     cum = FALSE, cov_type = "HC3",
                     recursive = FALSE, hpredict = 0,
                     pooled = FALSE, details = FALSE, models = FALSE) {
+  
+  
+  .Deprecated("reciv", package = "hetiv", msg = "proxyiv() is deprecated; use reciv() instead.")
+  
   args <- .validate_estimator_inputs(
     y = y, O = O, X = X, Ind = Ind, P = P, H = H, E = E, norm = norm,
     cum = cum, cov_type = cov_type, hpredict = hpredict, pooled = pooled
@@ -401,7 +405,7 @@ proxyiv <- function(y, O, Z, X = NULL, Ind, P, H, E = 1, norm = 1,
           # Model path: model objects requested, or collinear regressors
           IV.mod <- ivreg::ivreg(as.formula(myFormula, env = baseenv()), data = DataIV)
           if (cov_type == "NW") {
-            IV.vcov <- sandwich::NeweyWest(IV.mod, prewhite = FALSE, adjust = TRUE)
+            IV.vcov <- sandwich::NeweyWest(IV.mod, prewhite = TRUE, adjust = TRUE)
           } else {
             IV.vcov <- sandwich::vcovHC(IV.mod, type = "HC3")
           }

@@ -39,6 +39,9 @@ lag_opt <- function(Y, X = NULL, crit = "AIC", lag.max = 15) {
       "install.packages(\"vars\").", call. = FALSE)
   }
 
+  .Deprecated("reciv", package = "hetiv", msg = "lag_opt() is deprecated; use automatic lag selection in reciv() instead.")
+  
+
   # vars::VAR() needs column names
   Y <- as.matrix(Y)
   if (is.null(colnames(Y))) colnames(Y) <- paste0("y", seq_len(ncol(Y)))

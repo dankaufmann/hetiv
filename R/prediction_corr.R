@@ -76,6 +76,9 @@ prediction_corr <- function(Psi, SigR, Sig = NULL, squared = TRUE) {
   squared <- .check_logical_scalar(squared, "squared")
   E <- ncol(Psi)
 
+  .Deprecated("reciv", package = "hetiv", msg = "prediction_corr() is deprecated; use shock prediction in reciv() instead.")
+  
+
   # Rescale the unit-impact responses to one-standard-deviation shocks
   if (!is.null(Sig)) {
     Sig <- .as_numeric_matrix(Sig, "Sig", square = TRUE, allow_na = FALSE)

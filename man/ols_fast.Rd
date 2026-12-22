@@ -80,8 +80,8 @@ meaningful likelihood.
 set.seed(42)
 n <- 200
 X <- cbind(const = 1, x1 = rnorm(n), x2 = rnorm(n))
-Y <- cbind(y1 = X \%*\% c(1, 0.5, -0.2) + rnorm(n),
-           y2 = X \%*\% c(0, 1.0,  0.3) + rnorm(n))
+Y <- cbind(y1 = drop(X \%*\% c(1, 0.5, -0.2)) + rnorm(n),
+           y2 = drop(X \%*\% c(0, 1.0,  0.3)) + rnorm(n))
 
 res <- ols_fast(Y, X, vcov_type = "HC3", ic = TRUE)
 res$coef

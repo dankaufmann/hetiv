@@ -26,6 +26,7 @@ reference:
       - recols
       - svariv
       - iv_fast
+      - ols_fast
   - title: Weak instrument test
     desc: Test for weak instruments (Lewis-Mertens 2025)
     contents:

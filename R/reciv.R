@@ -145,7 +145,7 @@
 #'     \item{`SigP_ident`}{Covariance matrix (N x N) of the horizon-0 residuals
 #'       on policy event days in the identification sample.}
 #'     \item{`instrument`}{Character string `"proxy-IV"` or
-#'       `"heteroskedasticity-IV"`.}
+#'       `"heteroskedasticity-IV"` or `"internal-IV"`.}
 #'   }
 #'   With `instrument = "het"`, additionally contains:
 #'   \describe{
@@ -487,7 +487,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
     }
     infoVars <- c(paste0("o", rep(seq_len(M), each = P), ".l", rep(seq_len(P), times = M)), xVars, intVars)
 
-    print(paste0("Optimal lag length according to ", ic, ": P = ", P_opt))
+    message(paste0("Optimal lag length according to ", ic, ": P = ", P_opt))
     
   }
 
@@ -594,8 +594,6 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
       # Internal instruments. Treat the instrument as observed shock
       Xreg  <- cbind(as.matrix(Data[smpl_ident, instVar, drop = FALSE]), Xctrl)
       
-      print(colnames(Xreg))
-
       for (i in seq_len(N)) {
         cols <- paste0("y", i, ".h", seq_len(H))
         ols_est <- ols_fast(Ydep[, cols], Xreg, se = TRUE, vcov_type = cov_type)
@@ -629,6 +627,9 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
 
     # Controls (gweakivtest() adds the constant)
     Xweak <- as.matrix(Data[smpl_ident, infoVars, drop = FALSE])
+
+    # Handle case with no controls (Xweak is empty) to avoid errors in gweakivtest()
+    storage.mode(Xweak) <- "double"
 
     for (e in seq_len(E)) {
       if (recursive) {
@@ -766,7 +767,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   }
 
   # Add results optimal lag length
-  if(!is.null(ic) && P_max > 0){
+  if(!is.null(ic) && P > 0){
     results$P_max <- P_max
     results$P_opt <- P_opt
     results$ic    <- ic

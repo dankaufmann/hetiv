@@ -6,7 +6,7 @@
 # faster than fitting a model object with ivreg()/lm() and passing it to
 # sandwich. The results are the same as those of
 #   ivreg::ivreg() / lm()  +  sandwich::vcovHC(type = "HC3")  or
-#                             sandwich::NeweyWest(prewhite = FALSE, adjust = TRUE).
+#                             sandwich::NeweyWest(prewhite = TRUE, adjust = TRUE).
 
 # Matrix of control variables `vars` (names of columns of `data`) without the
 # constant placeholder "1"; NULL if there are none.
@@ -74,7 +74,7 @@
     # With an exact fit (e.g. the policy variable regressed on itself on
     # impact) the automatic bandwidth is undefined; fall back to the model path
     V <- tryCatch(
-      sandwich::NeweyWest(obj, prewhite = FALSE, adjust = TRUE),
+      sandwich::NeweyWest(obj, prewhite = TRUE, adjust = TRUE),
       error = function(e) NULL
     )
     if (is.null(V)) return(NULL)

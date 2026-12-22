@@ -94,7 +94,7 @@ test_that("reciv with proxies reproduces proxyiv on the event-day sample", {
     b <- suppressWarnings(proxyiv(d$y, O = d$y, Z = d$Z, Ind = d$Ind, P = 2,
       H = d$H, cov_type = ct))
     expect_equal(unname(a$irf), unname(b$irf))
-    # expect_equal(unname(a$se), unname(b$se))
+    expect_equal(unname(a$se), unname(b$se))
   }
 })
 

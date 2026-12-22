@@ -4,7 +4,8 @@
 #' projections (Jorda, 2005; Stock and Watson, 2018), with identification
 #' through external instruments (`instrument = "proxy"`) or through
 #' heteroskedasticity between policy event days and control days
-#' (`instrument = "het"`; Rigobon and Sack, 2004). Optionally imposes recursive
+#' (`instrument = "het"`; Rigobon and Sack, 2004) or internal instruments 
+#' (`instrument = "int"`). Optionally imposes recursive
 #' zero restrictions across shock dimensions (Burri and Kaufmann, 2026b),
 #' predicts the shocks and tests for weak instruments (Lewis and Mertens,
 #' 2025). All horizons and outcome variables are estimated in
@@ -16,7 +17,8 @@
 #' \itemize{
 #'   \item The *identification sample* contains the days on which the impulse
 #'     responses are estimated: policy event days (`Ind == 1`) for
-#'     `instrument = "proxy"`, policy event and control days (`Ind == 1` or
+#'     `instrument = "proxy"` and `instrument = "int"`, policy event and 
+#'     control days (`Ind == 1` or
 #'     `Ind == 0`) for `instrument = "het"`. A day enters only if the outcome
 #'     variables at all horizons `0, ..., H - 1`, the information set and the
 #'     instruments are available, so that the responses at all horizons are
@@ -39,12 +41,15 @@
 #' both in the identification sample. The standard choice is `Z = y[, 1:E]`,
 #' which gives the heteroskedasticity-based instrument following Rigobon and Sack (2004). 
 #' However, one may also use high-frequency-based instruments and low-frequency
-#' variables as endogenous variables.
+#' variables as endogenous variables. With `instrument = "int"`, column `e` of `Z` is the
+#' internal instrument treated as an observed shock variable.
 #'
 #' **Identification with `E > 1`.** Identification can be order-dependent: the
 #' column order of `y` defines the endogenous variables and normalizations, the
 #' column order of `Z` assigns instruments to shock dimensions, and
-#' `recursive = TRUE` imposes zero restrictions in that order.
+#' `recursive = TRUE` imposes zero restrictions in that order. Which additional
+#' restrictions are imposed depends on the identification scheme (see, e.g., 
+#' Mertens and Ravn, 2013, Burri and Kaufmann, 2026b).
 #'
 #' **Shock prediction.** With `shock_pred = TRUE`, the shocks are predicted by
 #' a linear projection on the residuals of the outcome variables at horizon 0
@@ -65,7 +70,10 @@
 #' @param Z Numeric matrix of instruments (T x E), one column per shock
 #'   dimension. For `instrument = "proxy"`: the external instruments (proxies);
 #'   policy event days with a missing proxy are dropped from the identification
-#'   sample. For `instrument = "het"`: the variables whose change in variance
+#'   sample. For `instrument = "int"`: the internal instruments (observed shocks);
+#'   lags for shocks are added; policy event days with a missing internal instrument 
+#'   are dropped from the identification
+#'   sample.  For `instrument = "het"`: the variables whose change in variance
 #'   between control and policy event days identifies the shocks, typically
 #'   `y[, 1:E]`.
 #' @param X Numeric matrix of deterministic variables (T x K), or `NULL`
@@ -77,23 +85,24 @@
 #' @param ic Information criterion for lag order selection. Default `AIC`.
 #'   Other options are `BIC`.
 #' @param instrument Identification scheme: `"proxy"` (default) for external
-#'   instruments or `"het"` for heteroskedasticity-based instruments.
+#'   instruments, `"int"` for internal instruments or `"het"` for 
+#'   heteroskedasticity-based instruments.
 #' @param Ind Integer vector of length T, event indicator:
 #'   \itemize{
 #'     \item `0` Control day (no event)
 #'     \item `1` Policy day (event)
 #'     \item `NA` Contaminated control day (excluded from estimation)
 #'   }
-#'   With `instrument = "proxy"` control days are not used.
+#'   With `instrument = "proxy"` or `instrument = "int"` control days are not used.
 #' @param E Integer. Number of shock dimensions to identify. Default `1`. Must
 #'   equal the number of columns of `Z` and cannot exceed the number of columns
 #'   of `y`.
-#' @param recursive Logical. If `TRUE`, imposes recursive zero restrictions
+#' @param recursive Logical. If `TRUE`(default), imposes recursive zero restrictions
 #'   across shock dimensions: for shock `e > 1`, the endogenous variables
 #'   `y[, 1:(e - 1)]` are added as regressors and instrumented by the
 #'   instruments of dimensions `1, ..., e - 1`. This implies that shock `e` has
 #'   no impact effect on the endogenous variables of dimensions
-#'   `1, ..., e - 1`. If `FALSE` (default), every instrument is assumed to be
+#'   `1, ..., e - 1`. If `FALSE`, every instrument is assumed to be
 #'   valid for its own shock dimension without further restrictions. With
 #'   `instrument = "het"` and `E > 1`, `recursive = FALSE` gives a warning.
 #' @param H Integer. Number of horizons: IRFs are estimated for horizons
@@ -241,7 +250,7 @@
 #'
 #' @export
 reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variables
-                  instrument = "proxy", Ind, E = 1, recursive = FALSE,  # Identification
+                  instrument = "proxy", Ind, E = 1, recursive = TRUE,   # Identification
                   H = 10, norm = 1, cum = FALSE, cov_type = "HC3",      # IRFs
                   shock_pred = TRUE, weak_test = TRUE, H_weak = 2       # Additional results
                   ) {
@@ -260,7 +269,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   P <- .check_integerish_scalar(P, "P", min = 0)
   H <- .check_integerish_scalar(H, "H", min = 1)
   E <- .check_integerish_scalar(E, "E", min = 1)
-  instrument <- .check_choice(instrument, "instrument", c("proxy", "het"))
+  instrument <- .check_choice(instrument, "instrument", c("proxy", "het", "int"))
   cov_type <- .check_choice(cov_type, "cov_type", c("HC3", "HC0", "HC1", "HC2", "NW"))
   recursive <- .check_logical_scalar(recursive, "recursive")
   shock_pred <- .check_logical_scalar(shock_pred, "shock_pred")
@@ -357,9 +366,21 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
       }
     }
   }
+  
+  intVars <- c()
+  if(instrument == "int") {
+    if (P > 0) {
+      for (e in seq_len(E)) {
+        for (p in seq_len(P)) {
+          Data[, paste0("zint", e, ".l", p)] <- dplyr::lag(Data[, paste0("z", e)], p)
+          intVars <- c(intVars, paste0("zint", e, ".l", p))
+        }
+      }
+    }
+  }
 
   # Add deterministic variables (X) without lags (they are already in data frame)
-  infoVars <- c(infoVars, xVars)
+  infoVars <- c(infoVars, xVars, intVars)
 
   # Generate dependent variables for every horizon and outcome variable
   depVars <- c()
@@ -385,7 +406,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
 
   # Days that can be used: policy event days for proxy-IV, policy event and
   # control days for heteroskedasticity-IV
-  IndUse <- if (instrument == "proxy") IndP else (IndP | IndC)
+  IndUse <- if (instrument == "proxy" | instrument == "int") IndP else (IndP | IndC)
 
   # Sample for predictions: We can only compute those for event days and if
   # there are no missings in the outcome variables and the controls (y, O, X)
@@ -398,7 +419,10 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   # to ensure that all dynamic causal effects are estimated on a common sample
   smpl_ident <- IndUse & complete.cases(Data[, c(yVars, depVars, infoVars, ivVars), drop = FALSE])
   Tident <- sum(smpl_ident)
-
+  
+  # Sample for lag length selection. Select the entire data set, not only policy events
+  smpl_select <- (IndP | IndC) & complete.cases(Data[, c(yVars, depVars, infoVars, ivVars), drop = FALSE])
+ 
   # Number of policy event and control days in the identification sample
   Tp <- sum(IndP[smpl_ident])
   Tc <- sum(IndC[smpl_ident])
@@ -428,17 +452,21 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   # --------------------------------------------------------------------------------
   # 3) Determine optimal lag length if information criterion is specified
   # --------------------------------------------------------------------------------
-  # Determined optimal lag-length on the prediction sample (potentially different
-  # from identification sample)
+  # Determined optimal lag-length on the entire sample (potentially different
+  # from identification and prediction sample)
   if(!is.null(ic) && P > 0){ 
     ic    <- .check_choice(ic, "ic", c("AIC", "BIC"))
     crit  <- numeric(P)
-    Ydep  <- as.matrix(Data[smpl_pred, yVars, drop = FALSE])
+    Ydep  <- as.matrix(Data[smpl_select, yVars, drop = FALSE])
     
     for(p in 1:P){
 
+      # Get correct number of lags of control variables and instruments (if internal instruments are used)
       lagVars <- paste0("o", rep(seq_len(M), each = p), ".l", rep(seq_len(p), times = M))
-      Xctrl   <- cbind(as.matrix(Data[smpl_pred, c(xVars, lagVars), drop = FALSE]), const = 1)
+      if(instrument == "int") {
+        lagVars <- c(lagVars, paste0("zint", rep(seq_len(E), each = p), ".l", rep(seq_len(p), times = E)))
+      }
+      Xctrl   <- cbind(as.matrix(Data[smpl_select, c(xVars, lagVars), drop = FALSE]), const = 1)
 
       res_ols <- ols_fast(Ydep, Xctrl, se = FALSE, ic = TRUE, ic_cols = NULL)
 
@@ -450,7 +478,14 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
     P_max    <- P
     P_opt    <- which.min(crit)
     P        <- P_opt
-    infoVars <- c(paste0("o", rep(seq_len(M), each = P), ".l", rep(seq_len(P), times = M)), xVars)
+
+    # Save new variable names for estimation
+    if(instrument == "int") {
+      intVars  <- c(paste0("zint", rep(seq_len(E), each = P), ".l", rep(seq_len(P), times = E)))
+    } else {
+      intVars  <- character(0)
+    }
+    infoVars <- c(paste0("o", rep(seq_len(M), each = P), ".l", rep(seq_len(P), times = M)), xVars, intVars)
 
     print(paste0("Optimal lag length according to ", ic, ": P = ", P_opt))
     
@@ -460,48 +495,51 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   # --------------------------------------------------------------------------------
   # 4) Create auxiliary variables used for instruments, predictions and R2
   # --------------------------------------------------------------------------------
-  # W = [1, O, X]; residualise outcomes and instruments on the information set
-  W0 <- cbind(const = 1, as.matrix(Data[, infoVars, drop = FALSE]))
+  if(instrument != "int") {
+    # Residuals and instruments are only needed for proxy-IV and heteroskedasticity-IV
+    # W = [1, O, X]; residualise outcomes and instruments on the information set
+    W0 <- cbind(const = 1, as.matrix(Data[, infoVars, drop = FALSE]))
 
-  # Residuals ui = yi - Proj[yi | 1, O, X], for i = 1,..,N on prediction sample.
-  # Longer sample because we may want to do out-of-sample predictions.
-  uVars <- paste0("u", seq_len(N))
-  U <- matrix(NA_real_, nrow(Data), N, dimnames = list(NULL, uVars))
-  U[smpl_pred, ] <- qr.resid(
-    qr(W0[smpl_pred, , drop = FALSE]),
-    as.matrix(Data[smpl_pred, yVars, drop = FALSE])
-  )
+    # Residuals ui = yi - Proj[yi | 1, O, X], for i = 1,..,N on prediction sample.
+    # Longer sample because we may want to do out-of-sample predictions.
+    uVars <- paste0("u", seq_len(N))
+    U <- matrix(NA_real_, nrow(Data), N, dimnames = list(NULL, uVars))
+    U[smpl_pred, ] <- qr.resid(
+      qr(W0[smpl_pred, , drop = FALSE]),
+      as.matrix(Data[smpl_pred, yVars, drop = FALSE])
+    )
 
-  # Instruments zu = z - Proj[z | 1, O, X] on identification sample. Used for
-  # computing R2 and constructing heteroskedasticity-based instruments
-  zuVars <- paste0("zu", seq_len(E))
-  Zu <- matrix(NA_real_, nrow(Data), E, dimnames = list(NULL, zuVars))
-  Zu[smpl_ident, ] <- qr.resid(
-    qr(W0[smpl_ident, , drop = FALSE]),
-    as.matrix(Data[smpl_ident, ivVars, drop = FALSE])
-  )
+    # Instruments zu = z - Proj[z | 1, O, X] on identification sample. Used for
+    # computing R2 and constructing heteroskedasticity-based instruments
+    zuVars <- paste0("zu", seq_len(E))
+    Zu <- matrix(NA_real_, nrow(Data), E, dimnames = list(NULL, zuVars))
+    Zu[smpl_ident, ] <- qr.resid(
+      qr(W0[smpl_ident, , drop = FALSE]),
+      as.matrix(Data[smpl_ident, ivVars, drop = FALSE])
+    )
 
-  # Compute SigmaP for Ind == 1 (and SigmaC for Ind == 0) on prediction sample
-  # for out-of-sample predictions if instrument is not available
-  SigP_pred <- cov(U[smpl_pred & IndP, , drop = FALSE])
-  if (instrument == "het") {
-    SigC_pred <- cov(U[smpl_pred & IndC, , drop = FALSE])
-  }
+    # Compute SigmaP for Ind == 1 (and SigmaC for Ind == 0) on prediction sample
+    # for out-of-sample predictions if instrument is not available
+    SigP_pred <- cov(U[smpl_pred & IndP, , drop = FALSE])
+    if (instrument == "het") {
+      SigC_pred <- cov(U[smpl_pred & IndC, , drop = FALSE])
+    }
 
-  # Compute SigmaP for Ind == 1 (and SigmaC for Ind == 0) on identification
-  # sample for computing in-sample R2
-  SigP_ident <- cov(U[smpl_ident & IndP, , drop = FALSE])
-  if (instrument == "het") {
-    SigC_ident <- cov(U[smpl_ident & IndC, , drop = FALSE])
-  }
+    # Compute SigmaP for Ind == 1 (and SigmaC for Ind == 0) on identification
+    # sample for computing in-sample R2
+    SigP_ident <- cov(U[smpl_ident & IndP, , drop = FALSE])
+    if (instrument == "het") {
+      SigC_ident <- cov(U[smpl_ident & IndC, , drop = FALSE])
+    }
 
-  # Compute Covariance between instrument and residuals on identification sample
-  # and variance of residualized instrument for computing in-sample R2
-  if (instrument == "proxy") {
-    CovZu_ident <- cov(cbind(
-      U[smpl_ident, seq_len(E), drop = FALSE],
-      Zu[smpl_ident, , drop = FALSE]
-    ))
+    # Compute Covariance between instrument and residuals on identification sample
+    # and variance of residualized instrument for computing in-sample R2
+    if (instrument == "proxy") {
+      CovZu_ident <- cov(cbind(
+        U[smpl_ident, seq_len(E), drop = FALSE],
+        Zu[smpl_ident, , drop = FALSE]
+      ))
+    }
   }
 
   # --------------------------------------------------------------------------------
@@ -536,18 +574,34 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
       instVar <- c(instVar, paste0("z", seq_len(e - 1)))
     }
 
-    Xreg  <- cbind(as.matrix(Data[smpl_ident, endoVar, drop = FALSE]), Xctrl)
-    Zinst <- cbind(as.matrix(Data[smpl_ident, instVar, drop = FALSE]), Xctrl)
-
     # Newey-West settings only relevant if cov_type = "NW". Prewhetening and other settings
     # follow default in sandwich package
-    iv_est <- iv_fast(Ydep, Xreg, Zinst, vcov_type = cov_type, nw_prewhite = TRUE)
+    if(instrument != "int") {
 
-    # Collect the results: coefficient on the endogenous variable of dimension e
-    for (i in seq_len(N)) {
-      cols <- paste0("y", i, ".h", seq_len(H))
-      irf[, i, e] <- iv_est$coef[endoVar[1], cols]
-      se[, i, e]  <- iv_est$se[endoVar[1], cols]
+      Xreg  <- cbind(as.matrix(Data[smpl_ident, endoVar, drop = FALSE]), Xctrl)
+      Zinst <- cbind(as.matrix(Data[smpl_ident, instVar, drop = FALSE]), Xctrl)
+      
+      iv_est <- iv_fast(Ydep, Xreg, Zinst, vcov_type = cov_type, nw_prewhite = TRUE)
+
+      # Collect the results: coefficient on the endogenous variable of dimension e
+      for (i in seq_len(N)) {
+        cols <- paste0("y", i, ".h", seq_len(H))
+        irf[, i, e] <- iv_est$coef[endoVar[1], cols]
+        se[, i, e]  <- iv_est$se[endoVar[1], cols]
+      }
+    }else{
+
+      # Internal instruments. Treat the instrument as observed shock
+      Xreg  <- cbind(as.matrix(Data[smpl_ident, instVar, drop = FALSE]), Xctrl)
+      
+      print(colnames(Xreg))
+
+      for (i in seq_len(N)) {
+        cols <- paste0("y", i, ".h", seq_len(H))
+        ols_est <- ols_fast(Ydep[, cols], Xreg, se = TRUE, vcov_type = cov_type)
+        irf[, i, e] <- ols_est$coef[instVar[1], ]
+        se[, i, e]  <- ols_est$se[instVar[1], ]
+      }
     }
   }
 
@@ -556,14 +610,14 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
 
   # Impose user-defined normalization on the irfs
   for (e in seq_len(E)) {
-    irf[, , e] <- irf[, , e] * norm[e]
-    se[, , e]  <- se[, , e] * abs(norm[e])
+    irf[, , e] <- irf[, , e] / irf[1, e, e] * norm[e]
+    se[, , e]  <- se[, , e] / abs(irf[1, e, e]) * abs(norm[e])
   }
 
   # --------------------------------------------------------------------------------
   # 7) Perform weak instrument tests
   # --------------------------------------------------------------------------------
-  if (weak_test) {
+  if (weak_test & instrument != "int") {
 
     # Default setting inference type. Default is EHW if HC0,...HC3
     cov_weak <- if (cov_type == "NW") "NW" else "EHW"
@@ -612,7 +666,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   # --------------------------------------------------------------------------------
   # 8) Compute predictions and R2
   # --------------------------------------------------------------------------------
-  if (shock_pred) {
+  if (shock_pred & instrument != "int") {
 
     if (instrument == "proxy") {
       # Predict shocks using linear projection. SigC is not used without
@@ -669,7 +723,13 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   # 9) Return results
   # --------------------------------------------------------------------------------
   # Results that are always returned
-  results <- list(irf = irf, se = se, Tident = Tident, Psi1 = Psi1, SigP_ident = SigP_ident, instrument = "proxy-IV")
+  results <- list(irf = irf, se = se, Tident = Tident, Psi1 = Psi1, instrument = "proxy-IV")
+
+  if(instrument == "int") {
+    results$instrument <- "internal-IV"
+  }else{
+    results$SigP_ident <- SigP_ident
+  }
 
   # Add results for hetiv
   if (instrument == "het") {
@@ -680,7 +740,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   }
 
   # Add results for shock predictions
-  if (shock_pred) {
+  if (shock_pred & instrument != "int") {
     results$shocks    <- predictions
     results$SigP_pred <- SigP_pred
     results$Tpred     <- Tpred
@@ -698,7 +758,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   }
 
   # Add results for weak-instrument tests
-  if (weak_test) {
+  if (weak_test & instrument != "int") {
     results$weaktests <- weaktests
     results$weakcrits <- weakcrits
     results$shareweak <- shareweak

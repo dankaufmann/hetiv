@@ -101,7 +101,8 @@ arrangeirf <- function(myGraphs, E = 1, N, nRows = 1, xLab = "Horizon", title = 
       myBottom <- gridExtra::arrangeGrob(
         myXLab, lg,
         ncol = 1,
-        heights = grid::unit.c(grid::unit(1.2, "lines"), grid::unit(lgH, "in"))
+        # heights = grid::unit.c(grid::unit(1.2, "lines"), grid::unit(lgH, "in"))
+        heights = grid::unit.c(grid::unit(0.3, "lines"), grid::unit(lgH, "in"))
       )
     }
 
@@ -129,7 +130,15 @@ arrangeirf <- function(myGraphs, E = 1, N, nRows = 1, xLab = "Horizon", title = 
     if (!inherits(g, "ggplot")) next
     pos <- g$theme$legend.position
     if (is.null(pos) || identical(pos, "none")) next
+    
+    g <- g + ggplot2::theme(
+      legend.text = ggplot2::element_text(size = 9.5),
+      legend.title = ggplot2::element_text(size = 9.5),
+      legend.margin = ggplot2::margin(0, 0, 0, 0),
+      legend.box.margin = ggplot2::margin(0, 0, 0, 0)
+    )
     gt <- ggplot2::ggplotGrob(g)
+    
     idx <- which(grepl("guide-box", gt$layout$name))
     for (k in idx) {
       gb <- gt$grobs[[k]]

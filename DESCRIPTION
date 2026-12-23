@@ -1,6 +1,6 @@
 Package: hetiv
 Title: Heteroskedasticity and Proxy-Based IV Methods
-Version: 0.1.4
+Version: 0.1.5
 Authors@R:
     c(person("Daniel", "Kaufmann", email = "info@dankaufmann.com",
         role = c("aut", "cre", "cph")),
@@ -12,7 +12,7 @@ Description: Tools for identifying structural shocks using heteroskedasticity-
     <doi:10.1257/0002828053828518>, generalised weak instrument testing of
     Lewis and Mertens (2025) <doi:10.1093/restud/rdaf103>, recursive
     heteroskedasticity-IV identification of Burri and Kaufmann (2026b)
-    <doi:10.1016/j.econlet.2026.113091>, and Kalman-filter shock extraction
+    <doi:10.1016/j.econlet.2026.113091>, and linear projection shock extraction
     of Burri and Kaufmann (2026a).
 URL: https://dankaufmann.github.io/hetiv/, https://github.com/dankaufmann/hetiv
 BugReports: https://github.com/dankaufmann/hetiv/issues

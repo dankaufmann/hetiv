@@ -51,15 +51,10 @@ remotes::install_github("dankaufmann/hetiv")
 
 | Function | Description |
 |----|----|
-| `hetiv()` | Estimates impulse response functions via heteroskedasticity-based IV local projections |
-| `proxyiv()` | Estimates impulse response functions via proxy-IV local projections |
-| `svariv()` | Estimates impulse response functions via a proxy SVAR (SVAR-IV) with optional wild-bootstrap bands |
-| `recols()` | Estimates impulse response functions via recursive (Cholesky) local projections, as a benchmark |
+| `reciv()` | Estimates impulse response functions via various identification schemes |
 | `gweakivtest()` | Tests for weak instruments using the generalised minimum eigenvalue statistic of Lewis and Mertens (2025) |
 | `predict_shocks()` | Extracts structural shocks from reduced-form residuals via Kalman filter |
-| `prediction_corr()` | Computes the squared correlation between predicted and true shocks implied by the estimates, as a measure of precision |
 | `gss_pca()` | Extracts target and path factors from a panel of surprises (Gurkaynak, Sack and Swanson, 2005), allowing for missing values |
-| `lag_opt()` | Selects the lag length of a VAR by an information criterion (requires the `vars` package) |
 | `computeirf()` | Recursively computes IRFs from an impact matrix and VAR coefficients |
 | `normalize()` | Standardizes a time series to zero mean and unit standard deviation |
 | `logdiff()` | Computes the log-difference of a time series |
@@ -95,11 +90,11 @@ y <- sim$y
 O <- y
 Ind <- as.integer(sim$IndE[, 1])
 
-res <- hetiv(y = y, O = O, Ind = Ind, P = 1, H = 20, E = 1, norm = 1, details = TRUE)
+res <- reciv(y = y, Ind = Ind, instrument = "het", P = 1, H = 20, E = 1, norm = 1)
 
 # With a linear time trend
 X <- matrix(seq_len(nrow(y)), ncol = 1)
-res <- hetiv(y = y, O = O, X = X, Ind = Ind, P = 1, H = 20, E = 1, norm = 1, details = TRUE)
+res <- reciv(y = y, X = X, Ind = Ind, instrument = "het", P = 1, H = 20, E = 1, norm = 1)
 ```
 
 ### Estimate impulse responses via proxy-IV
@@ -109,11 +104,11 @@ res <- hetiv(y = y, O = O, X = X, Ind = Ind, P = 1, H = 20, E = 1, norm = 1, det
 Z <- matrix(sim$eE[, 1] + rnorm(nrow(y)), ncol = 1)
 Z[Ind == 0, ] <- 0
 
-res <- proxyiv(y = y, O = O, Z = Z, Ind = Ind, P = 1, H = 20, E = 1, norm = 1, details = TRUE)
+res <- reciv(y = y, O = O, Z = Z, Ind = Ind, instrument = "proxy", P = 1, H = 20, E = 1, norm = 1)
 
 # With recursive zero restrictions across shock dimensions
-res <- proxyiv(y = y, O = O, Z = Z, Ind = Ind, P = 1, H = 20, E = 2,
-               norm = 1, recursive = TRUE, details = TRUE)
+res <- reciv(y = y, O = O, Z = Z, Ind = Ind, instrument = "proxy", P = 1, H = 20, E = 2,
+               norm = 1, recursive = TRUE)
 ```
 
 ### Plot impulse responses
@@ -129,67 +124,6 @@ plots <- plotirf(list(res_het, res_proxy, res_svar), HTick = 5,
                  Labels = c("Var 1", "Var 2"), ci = 0.90,
                  names = c("HET-IV", "Proxy-IV", "SVAR-IV"), legend = TRUE)
 arrangeirf(plots, E = 1, N = 2, nRows = 1, title = "Shock 1")
-```
-
-### Test for weak instruments (Lewis-Mertens, 2025)
-
-``` r
-# y: T x 1 outcome variable
-# Y: T x N matrix of endogenous regressors
-# X: T x Nx matrix of exogenous controls
-# Z: T x K matrix of instruments (requires K >= N)
-
-wt <- gweakivtest(y = y, Y = Y, X = X, Z = Z)
-
-# Inspect test statistics and critical values
-wt$gmin_generalized                            # generalised min-eigenvalue statistic
-wt$gmin_generalized_critical_value             # Lewis-Mertens sharp critical value (Stiefel)
-wt$gmin_generalized_critical_value_simplified  # conservative closed-form bound
-
-# With Newey-West HAR standard errors and custom bias tolerance
-wt <- gweakivtest(y = y, Y = Y, X = X, Z = Z, cov_type = "NW", tau = 0.10)
-
-# hetiv() and proxyiv() return WeakData when details = TRUE,
-# which contains the outcome and instrument columns needed for gweakivtest(). Note that the E endogenous variables have to be ordered first
-res     <- hetiv(y = y, O = O, Ind = Ind, P = 1, H = 20, E = 1, details = TRUE)
-weakdata <- res$WeakData
-
-# y: outcome variable E + 1 (not used as endogenous regressor)
-y_w <- weakdata[, paste0("y", E + 1)]
-# Y: first E outcome variables (endogenous regressors)
-Y_w <- weakdata[, paste0("y", 1:E)]
-# Z: the E instruments
-Z_w <- weakdata[, paste0("Z", 1:E), drop = FALSE]
-# X: lagged ("o*"), deterministic ("x*"), and indicator ("i*") controls.
-# gweakivtest() adds a constant term if one is missing.
-ctrl <- startsWith(colnames(weakdata), "o") |
-  startsWith(colnames(weakdata), "x") |
-  startsWith(colnames(weakdata), "i")
-X_w <- if (any(ctrl)) weakdata[, ctrl, drop = FALSE] else matrix(numeric(0), nrow(weakdata), 0)
-
-wt <- gweakivtest(y = y_w, Y = Y_w, X = X_w, Z = Z_w)
-```
-
-### Extract structural shocks
-
-``` r
-# Use estimates from hetiv() or proxyiv() to predict the unobserved underlying
-# shocks with the Kalman filter.
-shocks <- predict_shocks(SigP = res$Sig, SigC = res$SigR,
-                         Psi = res$Psi, ut = res$et)
-
-# With details = TRUE, the estimators return the predicted shocks directly
-# (res$Shocks), together with the squared correlation between the predicted
-# and the true shocks implied by the estimates (res$PredR2):
-prediction_corr(Psi = res$Psi, SigR = res$SigR, Sig = res$Sig)
-
-# Coefficients of the one-step regressions on the information set
-res$Phi    # N x M x P: lags of O
-res$Theta  # N x K: exogenous variables X
-
-# Fitted regression objects are returned only on request (they are large)
-res_models <- hetiv(y = y, O = O, Ind = Ind, P = 2, H = 20,
-                    details = TRUE, models = TRUE)
 ```
 
 ### Compare series

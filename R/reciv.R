@@ -237,14 +237,15 @@
 #'
 #' # Proxy-IV: external instrument for the first variable
 #' Z <- matrix(y[, 1] + rnorm(nrow(y)), ncol = 1)
-#' res <- reciv(y = y, O = y, Z = Z, Ind = Ind, P = 1, H = 3, H_weak = 1)
+#' res <- reciv(y = y, O = y, Z = Z, instrument = "proxy", Ind = Ind, P = 1, H = 3, 
+#'              shock_pred = TRUE, weak_test = TRUE, H_weak = 5)
 #' dim(res$irf)
 #'
 #' # Heteroskedasticity-IV: the first variable is more volatile on event days
 #' y[Ind == 1, 1] <- 3 * y[Ind == 1, 1]
 #' res <- reciv(
 #'   y = y, O = y, Z = y[, 1], Ind = Ind, P = 1, H = 3,
-#'   instrument = "het", weak_test = FALSE
+#'   instrument = "het"
 #' )
 #' res$irf[, , 1]
 #'

@@ -1,4 +1,11 @@
-# hetiv 0.1.4
+# hetiv 0.1.5
+
+* **Breaking change:** New function `reciv()` encompassing functionality of
+ `hetiv()`, `proxyiv()` and `recols()`. All three functions are deprecated and
+  will be removed in a future release.
+* Improved functionality in terms of speed, flexibility and memory usage.
+  
+  # hetiv 0.1.4
 
 * **Breaking change:** `hetiv()`, `proxyiv()` and `recols()` with
   `details = TRUE` no longer return the fitted regression objects (`IVRes`,

@@ -378,8 +378,9 @@ Ind[seq(5, nrow(y), by = 4)] <- 1L
 # Proxy-IV: external instrument for the first variable
 Z <- matrix(y[, 1] + rnorm(nrow(y)), ncol = 1)
 res <- reciv(y = y, O = y, Z = Z, Ind = Ind, P = 1, H = 3, H_weak = 1)
+#> Error: Instrument type must be supplied.
 dim(res$irf)
-#> [1] 3 2 1
+#> Error: object 'res' not found
 
 # Heteroskedasticity-IV: the first variable is more volatile on event days
 y[Ind == 1, 1] <- 3 * y[Ind == 1, 1]

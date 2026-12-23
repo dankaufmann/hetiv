@@ -428,8 +428,8 @@ knitr::kable(
 
 |         | Proxy | Het-IV prediction | Proxy-IV prediction |
 |:--------|------:|------------------:|--------------------:|
-| Shock 1 |  0.77 |              0.99 |                0.97 |
-| Shock 2 |  0.63 |              0.98 |                0.95 |
+| Shock 1 |  0.77 |              0.99 |                0.99 |
+| Shock 2 |  0.63 |              0.98 |                0.98 |
 
 Correlation of shock measures with true shocks {.table}
 
@@ -468,8 +468,8 @@ knitr::kable(
 
 |         | Het-IV (point estimate) | Proxy-IV (lower bound) |
 |:--------|------------------------:|-----------------------:|
-| Shock 1 |                1.011069 |              0.7647996 |
-| Shock 2 |                0.994817 |              0.6029088 |
+| Shock 1 |               0.9971491 |              0.7645782 |
+| Shock 2 |               0.9917713 |              0.6075928 |
 
 Correlation of predicted shocks with true shocks {.table}
 

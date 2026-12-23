@@ -21,7 +21,7 @@ reciv(
   X = NULL,
   P = 1,
   ic = NULL,
-  instrument = "proxy",
+  instrument,
   Ind,
   E = 1,
   recursive = TRUE,
@@ -29,8 +29,8 @@ reciv(
   norm = 1,
   cum = FALSE,
   cov_type = "HC3",
-  shock_pred = TRUE,
-  weak_test = TRUE,
+  shock_pred = FALSE,
+  weak_test = FALSE,
   H_weak = 2
 )
 ```
@@ -151,12 +151,12 @@ reciv(
 
 - shock_pred:
 
-  Logical. If `TRUE` (default), the shocks are predicted and the
-  accuracy of the prediction is computed.
+  Logical. If `TRUE`, the shocks are predicted and the accuracy of the
+  prediction is computed.
 
 - weak_test:
 
-  Logical. If `TRUE` (default), the weak instrument test of Lewis and
+  Logical. If `TRUE`, the weak instrument test of Lewis and
   Mertens (2025) is computed with
   [`gweakivtest()`](https://dankaufmann.github.io/hetiv/reference/gweakivtest.md)
   for every shock dimension, outcome variable and the first `H_weak`
@@ -377,16 +377,16 @@ Ind[seq(5, nrow(y), by = 4)] <- 1L
 
 # Proxy-IV: external instrument for the first variable
 Z <- matrix(y[, 1] + rnorm(nrow(y)), ncol = 1)
-res <- reciv(y = y, O = y, Z = Z, Ind = Ind, P = 1, H = 3, H_weak = 1)
-#> Error: Instrument type must be supplied.
+res <- reciv(y = y, O = y, Z = Z, instrument = "proxy", Ind = Ind, P = 1, H = 3, 
+             shock_pred = TRUE, weak_test = TRUE, H_weak = 5)
 dim(res$irf)
-#> Error: object 'res' not found
+#> [1] 3 2 1
 
 # Heteroskedasticity-IV: the first variable is more volatile on event days
 y[Ind == 1, 1] <- 3 * y[Ind == 1, 1]
 res <- reciv(
   y = y, O = y, Z = y[, 1], Ind = Ind, P = 1, H = 3,
-  instrument = "het", weak_test = FALSE
+  instrument = "het"
 )
 res$irf[, , 1]
 #>             y1           y2

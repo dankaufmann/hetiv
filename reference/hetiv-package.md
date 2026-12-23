@@ -9,7 +9,7 @@ Supports local projection impulse response estimation of Jorda (2005)
 recursive heteroskedasticity-IV identification of Burri and Kaufmann
 (2026b)
 [doi:10.1016/j.econlet.2026.113091](https://doi.org/10.1016/j.econlet.2026.113091)
-, and Kalman-filter shock extraction of Burri and Kaufmann (2026a).
+, and linear projection shock extraction of Burri and Kaufmann (2026a).
 
 ## See also
 

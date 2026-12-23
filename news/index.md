@@ -1,6 +1,21 @@
 # Changelog
 
-## hetiv 0.1.4
+## hetiv 0.1.5
+
+- **Breaking change:** New function
+  [`reciv()`](https://dankaufmann.github.io/hetiv/reference/reciv.md)
+  encompassing functionality of
+  [`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md),
+  [`proxyiv()`](https://dankaufmann.github.io/hetiv/reference/proxyiv.md)
+  and
+  [`recols()`](https://dankaufmann.github.io/hetiv/reference/recols.md).
+  All three functions are deprecated and will be removed in a future
+  release.
+
+- Improved functionality in terms of speed, flexibility and memory
+  usage.
+
+  ## hetiv 0.1.4
 
 - **Breaking change:**
   [`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md),
@@ -12,6 +27,7 @@
   results very large (hundreds of megabytes). Use the new argument
   `models = TRUE` to obtain them. Stored models no longer keep the
   environment of the estimator.
+
 - The local projections in
   [`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md),
   [`proxyiv()`](https://dankaufmann.github.io/hetiv/reference/proxyiv.md)
@@ -22,11 +38,13 @@
   with `sandwich`, unless `models = TRUE`. Impulse responses and
   standard errors (HC3 and Newey-West) are unchanged; estimation is
   several times faster.
+
 - [`kfpredict()`](https://dankaufmann.github.io/hetiv/reference/kfpredict.md)
   has been renamed to
   [`predict_shocks()`](https://dankaufmann.github.io/hetiv/reference/predict_shocks.md).
   [`kfpredict()`](https://dankaufmann.github.io/hetiv/reference/kfpredict.md)
   is kept as a deprecated wrapper and issues a warning.
+
 - [`hetiv()`](https://dankaufmann.github.io/hetiv/reference/hetiv.md),
   [`proxyiv()`](https://dankaufmann.github.io/hetiv/reference/proxyiv.md)
   and
@@ -36,12 +54,14 @@
   x P, lags of `O`), `Theta` (N x K, exogenous variables `X`) and
   `const` (intercepts). With `hetiv(interact = TRUE)`, `Phi` and `const`
   refer to control days and `PhiE` and `constE` to event days.
+
 - New function
   [`prediction_corr()`](https://dankaufmann.github.io/hetiv/reference/prediction_corr.md):
   squared correlation between the predicted and the true shocks as a
   measure of the precision of the prediction. It warns if the covariance
   on control days is (nearly) singular. The estimators return it as
   `PredR2` with `details = TRUE`.
+
 - New functions:
   [`plotseries()`](https://dankaufmann.github.io/hetiv/reference/plotseries.md)
   (line plot of several series with a single legend, optional
@@ -54,6 +74,7 @@
   (lag length of a VAR by information criterion; requires the suggested
   package `vars`) and
   [`rescale_to_match()`](https://dankaufmann.github.io/hetiv/reference/rescale_to_match.md).
+
 - `plotirf(legend = TRUE)` now adds the legend only once per shock (to
   the first panel) and
   [`arrangeirf()`](https://dankaufmann.github.io/hetiv/reference/arrangeirf.md)

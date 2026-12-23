@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="index.html">hetiv</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -107,20 +107,8 @@
 </tr></thead>
 <tbody>
 <tr>
-<td><code><a href="reference/hetiv.html">hetiv()</a></code></td>
-<td>Estimates impulse response functions via heteroskedasticity-based IV local projections</td>
-</tr>
-<tr>
-<td><code><a href="reference/proxyiv.html">proxyiv()</a></code></td>
-<td>Estimates impulse response functions via proxy-IV local projections</td>
-</tr>
-<tr>
-<td><code><a href="reference/svariv.html">svariv()</a></code></td>
-<td>Estimates impulse response functions via a proxy SVAR (SVAR-IV) with optional wild-bootstrap bands</td>
-</tr>
-<tr>
-<td><code><a href="reference/recols.html">recols()</a></code></td>
-<td>Estimates impulse response functions via recursive (Cholesky) local projections, as a benchmark</td>
+<td><code><a href="reference/reciv.html">reciv()</a></code></td>
+<td>Estimates impulse response functions via various identification schemes</td>
 </tr>
 <tr>
 <td><code><a href="reference/gweakivtest.html">gweakivtest()</a></code></td>
@@ -131,16 +119,8 @@
 <td>Extracts structural shocks from reduced-form residuals via Kalman filter</td>
 </tr>
 <tr>
-<td><code><a href="reference/prediction_corr.html">prediction_corr()</a></code></td>
-<td>Computes the squared correlation between predicted and true shocks implied by the estimates, as a measure of precision</td>
-</tr>
-<tr>
 <td><code><a href="reference/gss_pca.html">gss_pca()</a></code></td>
 <td>Extracts target and path factors from a panel of surprises (Gurkaynak, Sack and Swanson, 2005), allowing for missing values</td>
-</tr>
-<tr>
-<td><code><a href="reference/lag_opt.html">lag_opt()</a></code></td>
-<td>Selects the lag length of a VAR by an information criterion (requires the <code>vars</code> package)</td>
 </tr>
 <tr>
 <td><code><a href="reference/computeirf.html">computeirf()</a></code></td>
@@ -217,11 +197,11 @@
 <span><span class="va">O</span> <span class="op">&lt;-</span> <span class="va">y</span></span>
 <span><span class="va">Ind</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">IndE</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hetiv.html">hetiv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">O</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">1</span>, norm <span class="op">=</span> <span class="fl">1</span>, details <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/reciv.html">reciv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, instrument <span class="op">=</span> <span class="st">"het"</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">1</span>, norm <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># With a linear time trend</span></span>
 <span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hetiv.html">hetiv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">O</span>, X <span class="op">=</span> <span class="va">X</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">1</span>, norm <span class="op">=</span> <span class="fl">1</span>, details <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/reciv.html">reciv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, X <span class="op">=</span> <span class="va">X</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, instrument <span class="op">=</span> <span class="st">"het"</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">1</span>, norm <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="estimate-impulse-responses-via-proxy-iv">Estimate impulse responses via proxy-IV<a class="anchor" aria-label="anchor" href="#estimate-impulse-responses-via-proxy-iv"></a>
@@ -231,11 +211,11 @@
 <span><span class="va">Z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">eE</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">Z</span><span class="op">[</span><span class="va">Ind</span> <span class="op">==</span> <span class="fl">0</span>, <span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
 <span></span>
-<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/proxyiv.html">proxyiv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">O</span>, Z <span class="op">=</span> <span class="va">Z</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">1</span>, norm <span class="op">=</span> <span class="fl">1</span>, details <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/reciv.html">reciv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">O</span>, Z <span class="op">=</span> <span class="va">Z</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, instrument <span class="op">=</span> <span class="st">"proxy"</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">1</span>, norm <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># With recursive zero restrictions across shock dimensions</span></span>
-<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/proxyiv.html">proxyiv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">O</span>, Z <span class="op">=</span> <span class="va">Z</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">2</span>,</span>
-<span>               norm <span class="op">=</span> <span class="fl">1</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span>, details <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/reciv.html">reciv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">O</span>, Z <span class="op">=</span> <span class="va">Z</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, instrument <span class="op">=</span> <span class="st">"proxy"</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>               norm <span class="op">=</span> <span class="fl">1</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="plot-impulse-responses">Plot impulse responses<a class="anchor" aria-label="anchor" href="#plot-impulse-responses"></a>
@@ -253,70 +233,9 @@
 <span><span class="fu"><a href="reference/arrangeirf.html">arrangeirf</a></span><span class="op">(</span><span class="va">plots</span>, E <span class="op">=</span> <span class="fl">1</span>, N <span class="op">=</span> <span class="fl">2</span>, nRows <span class="op">=</span> <span class="fl">1</span>, title <span class="op">=</span> <span class="st">"Shock 1"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="test-for-weak-instruments-lewis-mertens-2025">Test for weak instruments (Lewis-Mertens, 2025)<a class="anchor" aria-label="anchor" href="#test-for-weak-instruments-lewis-mertens-2025"></a>
-</h3>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># y: T x 1 outcome variable</span></span>
-<span><span class="co"># Y: T x N matrix of endogenous regressors</span></span>
-<span><span class="co"># X: T x Nx matrix of exogenous controls</span></span>
-<span><span class="co"># Z: T x K matrix of instruments (requires K &gt;= N)</span></span>
-<span></span>
-<span><span class="va">wt</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gweakivtest.html">gweakivtest</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, Y <span class="op">=</span> <span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, Z <span class="op">=</span> <span class="va">Z</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Inspect test statistics and critical values</span></span>
-<span><span class="va">wt</span><span class="op">$</span><span class="va">gmin_generalized</span>                            <span class="co"># generalised min-eigenvalue statistic</span></span>
-<span><span class="va">wt</span><span class="op">$</span><span class="va">gmin_generalized_critical_value</span>             <span class="co"># Lewis-Mertens sharp critical value (Stiefel)</span></span>
-<span><span class="va">wt</span><span class="op">$</span><span class="va">gmin_generalized_critical_value_simplified</span>  <span class="co"># conservative closed-form bound</span></span>
-<span></span>
-<span><span class="co"># With Newey-West HAR standard errors and custom bias tolerance</span></span>
-<span><span class="va">wt</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gweakivtest.html">gweakivtest</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, Y <span class="op">=</span> <span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, Z <span class="op">=</span> <span class="va">Z</span>, cov_type <span class="op">=</span> <span class="st">"NW"</span>, tau <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># hetiv() and proxyiv() return WeakData when details = TRUE,</span></span>
-<span><span class="co"># which contains the outcome and instrument columns needed for gweakivtest(). Note that the E endogenous variables have to be ordered first</span></span>
-<span><span class="va">res</span>     <span class="op">&lt;-</span> <span class="fu"><a href="reference/hetiv.html">hetiv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">O</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">20</span>, E <span class="op">=</span> <span class="fl">1</span>, details <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="va">weakdata</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">WeakData</span></span>
-<span></span>
-<span><span class="co"># y: outcome variable E + 1 (not used as endogenous regressor)</span></span>
-<span><span class="va">y_w</span> <span class="op">&lt;-</span> <span class="va">weakdata</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"y"</span>, <span class="va">E</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co"># Y: first E outcome variables (endogenous regressors)</span></span>
-<span><span class="va">Y_w</span> <span class="op">&lt;-</span> <span class="va">weakdata</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"y"</span>, <span class="fl">1</span><span class="op">:</span><span class="va">E</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co"># Z: the E instruments</span></span>
-<span><span class="va">Z_w</span> <span class="op">&lt;-</span> <span class="va">weakdata</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"Z"</span>, <span class="fl">1</span><span class="op">:</span><span class="va">E</span><span class="op">)</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
-<span><span class="co"># X: lagged ("o*"), deterministic ("x*"), and indicator ("i*") controls.</span></span>
-<span><span class="co"># gweakivtest() adds a constant term if one is missing.</span></span>
-<span><span class="va">ctrl</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/startsWith.html" class="external-link">startsWith</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">weakdata</span><span class="op">)</span>, <span class="st">"o"</span><span class="op">)</span> <span class="op">|</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/startsWith.html" class="external-link">startsWith</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">weakdata</span><span class="op">)</span>, <span class="st">"x"</span><span class="op">)</span> <span class="op">|</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/startsWith.html" class="external-link">startsWith</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">weakdata</span><span class="op">)</span>, <span class="st">"i"</span><span class="op">)</span></span>
-<span><span class="va">X_w</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ctrl</span><span class="op">)</span><span class="op">)</span> <span class="va">weakdata</span><span class="op">[</span>, <span class="va">ctrl</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span> <span class="kw">else</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">weakdata</span><span class="op">)</span>, <span class="fl">0</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">wt</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gweakivtest.html">gweakivtest</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y_w</span>, Y <span class="op">=</span> <span class="va">Y_w</span>, X <span class="op">=</span> <span class="va">X_w</span>, Z <span class="op">=</span> <span class="va">Z_w</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="extract-structural-shocks">Extract structural shocks<a class="anchor" aria-label="anchor" href="#extract-structural-shocks"></a>
-</h3>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Use estimates from hetiv() or proxyiv() to predict the unobserved underlying</span></span>
-<span><span class="co"># shocks with the Kalman filter.</span></span>
-<span><span class="va">shocks</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/predict_shocks.html">predict_shocks</a></span><span class="op">(</span>SigP <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Sig</span>, SigC <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">SigR</span>,</span>
-<span>                         Psi <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Psi</span>, ut <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">et</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># With details = TRUE, the estimators return the predicted shocks directly</span></span>
-<span><span class="co"># (res$Shocks), together with the squared correlation between the predicted</span></span>
-<span><span class="co"># and the true shocks implied by the estimates (res$PredR2):</span></span>
-<span><span class="fu"><a href="reference/prediction_corr.html">prediction_corr</a></span><span class="op">(</span>Psi <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Psi</span>, SigR <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">SigR</span>, Sig <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Sig</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Coefficients of the one-step regressions on the information set</span></span>
-<span><span class="va">res</span><span class="op">$</span><span class="va">Phi</span>    <span class="co"># N x M x P: lags of O</span></span>
-<span><span class="va">res</span><span class="op">$</span><span class="va">Theta</span>  <span class="co"># N x K: exogenous variables X</span></span>
-<span></span>
-<span><span class="co"># Fitted regression objects are returned only on request (they are large)</span></span>
-<span><span class="va">res_models</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hetiv.html">hetiv</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">O</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">2</span>, H <span class="op">=</span> <span class="fl">20</span>,</span>
-<span>                    details <span class="op">=</span> <span class="cn">TRUE</span>, models <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
 <h3 id="compare-series">Compare series<a class="anchor" aria-label="anchor" href="#compare-series"></a>
 </h3>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Predicted shock and proxy on event days, with their correlation</span></span>
 <span><span class="va">df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>t <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">Shocks</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span><span class="op">)</span>,</span>
 <span>                 prediction <span class="op">=</span> <span class="va">res</span><span class="op">$</span><span class="va">Shocks</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span>, proxy <span class="op">=</span> <span class="va">Z</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
@@ -327,7 +246,7 @@
 <div class="section level3">
 <h3 id="construct-a-proxy-from-several-surprise-series">Construct a proxy from several surprise series<a class="anchor" aria-label="anchor" href="#construct-a-proxy-from-several-surprise-series"></a>
 </h3>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># X_surp: events x series matrix of high-frequency surprises; the first</span></span>
 <span><span class="co"># column defines the target factor</span></span>
 <span><span class="va">fac</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gss_pca.html">gss_pca</a></span><span class="op">(</span><span class="va">X_surp</span>, n_factors <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
@@ -336,7 +255,7 @@
 <div class="section level3">
 <h3 id="simulate-data">Simulate data<a class="anchor" aria-label="anchor" href="#simulate-data"></a>
 </h3>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/simulatedata.html">simulatedata</a></span><span class="op">(</span>Phi <span class="op">=</span> <span class="va">Phi</span>, SigE <span class="op">=</span> <span class="fl">4</span>, PsiE <span class="op">=</span> <span class="va">PsiE</span>, PsiR <span class="op">=</span> <span class="va">PsiR</span>,</span>
 <span>                    Nobs <span class="op">=</span> <span class="fl">500</span>, Nbin <span class="op">=</span> <span class="fl">100</span>, N <span class="op">=</span> <span class="fl">2</span>, R <span class="op">=</span> <span class="fl">2</span>, E <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>                    Nevn <span class="op">=</span> <span class="fl">5</span>, P <span class="op">=</span> <span class="fl">1</span>, eDist <span class="op">=</span> <span class="fl">0</span>, seed <span class="op">=</span> <span class="fl">42</span><span class="op">)</span></span></code></pre></div>

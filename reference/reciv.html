@@ -31,7 +31,7 @@ one step on a common sample with iv_fast()."><meta property="og:image" content="
 
     <a class="navbar-brand me-2" href="../index.html">hetiv</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -88,7 +88,7 @@ one step on a common sample with <code><a href="iv_fast.html">iv_fast()</a></cod
 <span>  X <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  P <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  ic <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  instrument <span class="op">=</span> <span class="st">"proxy"</span>,</span>
+<span>  <span class="va">instrument</span>,</span>
 <span>  <span class="va">Ind</span>,</span>
 <span>  E <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  recursive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -96,8 +96,8 @@ one step on a common sample with <code><a href="iv_fast.html">iv_fast()</a></cod
 <span>  norm <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  cum <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cov_type <span class="op">=</span> <span class="st">"HC3"</span>,</span>
-<span>  shock_pred <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  weak_test <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  shock_pred <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  weak_test <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  H_weak <span class="op">=</span> <span class="fl">2</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -211,12 +211,12 @@ covariance otherwise.</p></dd>
 
 
 <dt id="arg-shock-pred">shock_pred<a class="anchor" aria-label="anchor" href="#arg-shock-pred"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), the shocks are predicted and
+<dd><p>Logical. If <code>TRUE</code>, the shocks are predicted and
 the accuracy of the prediction is computed.</p></dd>
 
 
 <dt id="arg-weak-test">weak_test<a class="anchor" aria-label="anchor" href="#arg-weak-test"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default), the weak instrument test of
+<dd><p>Logical. If <code>TRUE</code>, the weak instrument test of
 Lewis and Mertens (2025) is computed with <code><a href="gweakivtest.html">gweakivtest()</a></code> for every shock
 dimension, outcome variable and the first <code>H_weak</code> horizons. This is the
 slowest part of the function.</p></dd>
@@ -398,16 +398,16 @@ dynamic causal effects in macroeconomics using external instruments.
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Proxy-IV: external instrument for the first variable</span></span></span>
 <span class="r-in"><span><span class="va">Z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="va">y</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">reciv</span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">y</span>, Z <span class="op">=</span> <span class="va">Z</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">3</span>, H_weak <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
-<span class="r-err co"><span class="r-pr">#&gt;</span> <span class="error">Error:</span> Instrument type must be supplied.</span>
+<span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">reciv</span><span class="op">(</span>y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">y</span>, Z <span class="op">=</span> <span class="va">Z</span>, instrument <span class="op">=</span> <span class="st">"proxy"</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">3</span>, </span></span>
+<span class="r-in"><span>             shock_pred <span class="op">=</span> <span class="cn">TRUE</span>, weak_test <span class="op">=</span> <span class="cn">TRUE</span>, H_weak <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">irf</span><span class="op">)</span></span></span>
-<span class="r-err co"><span class="r-pr">#&gt;</span> <span class="error">Error:</span> object 'res' not found</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 3 2 1</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Heteroskedasticity-IV: the first variable is more volatile on event days</span></span></span>
 <span class="r-in"><span><span class="va">y</span><span class="op">[</span><span class="va">Ind</span> <span class="op">==</span> <span class="fl">1</span>, <span class="fl">1</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">3</span> <span class="op">*</span> <span class="va">y</span><span class="op">[</span><span class="va">Ind</span> <span class="op">==</span> <span class="fl">1</span>, <span class="fl">1</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">reciv</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  y <span class="op">=</span> <span class="va">y</span>, O <span class="op">=</span> <span class="va">y</span>, Z <span class="op">=</span> <span class="va">y</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span>, Ind <span class="op">=</span> <span class="va">Ind</span>, P <span class="op">=</span> <span class="fl">1</span>, H <span class="op">=</span> <span class="fl">3</span>,</span></span>
-<span class="r-in"><span>  instrument <span class="op">=</span> <span class="st">"het"</span>, weak_test <span class="op">=</span> <span class="cn">FALSE</span></span></span>
+<span class="r-in"><span>  instrument <span class="op">=</span> <span class="st">"het"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">res</span><span class="op">$</span><span class="va">irf</span><span class="op">[</span>, , <span class="fl">1</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             y1           y2</span>

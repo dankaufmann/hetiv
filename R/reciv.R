@@ -124,9 +124,9 @@
 #'   in time, which `"NW"` ignores. The weak instrument tests use the
 #'   Newey-West covariance if `cov_type = "NW"` and the Eicker-Huber-White
 #'   covariance otherwise.
-#' @param shock_pred Logical. If `TRUE` (default), the shocks are predicted and
+#' @param shock_pred Logical. If `TRUE`, the shocks are predicted and
 #'   the accuracy of the prediction is computed.
-#' @param weak_test Logical. If `TRUE` (default), the weak instrument test of
+#' @param weak_test Logical. If `TRUE`, the weak instrument test of
 #'   Lewis and Mertens (2025) is computed with [gweakivtest()] for every shock
 #'   dimension, outcome variable and the first `H_weak` horizons. This is the
 #'   slowest part of the function.
@@ -250,9 +250,9 @@
 #'
 #' @export
 reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variables
-                  instrument = "proxy", Ind, E = 1, recursive = TRUE,   # Identification
+                  instrument, Ind, E = 1, recursive = TRUE,             # Identification
                   H = 10, norm = 1, cum = FALSE, cov_type = "HC3",      # IRFs
-                  shock_pred = TRUE, weak_test = TRUE, H_weak = 2       # Additional results
+                  shock_pred = FALSE, weak_test = FALSE, H_weak = 2     # Additional results
                   ) {
 
   # --------------------------------------------------------------------------------
@@ -263,6 +263,9 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   }
   if (missing(Ind)) {
     stop("Ind must be supplied.", call. = FALSE)
+  }
+  if (missing(instrument)) {
+    stop("Instrument type must be supplied.", call. = FALSE)
   }
 
   # Scalars and options
@@ -404,9 +407,9 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   IndP <- Data$Ind %in% 1      # Policy event days
   IndC <- Data$Ind %in% 0      # Control days
 
-  # Days that can be used: policy event days for proxy-IV, policy event and
-  # control days for heteroskedasticity-IV
-  IndUse <- if (instrument == "proxy" | instrument == "int") IndP else (IndP | IndC)
+  # Days that can be used for estimation: Policy event and control days. This excludes
+  # days with missing values in Ind
+  IndUse <- IndP | IndC
 
   # Sample for predictions: We can only compute those for event days and if
   # there are no missings in the outcome variables and the controls (y, O, X)
@@ -421,7 +424,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   Tident <- sum(smpl_ident)
   
   # Sample for lag length selection. Select the entire data set, not only policy events
-  smpl_select <- (IndP | IndC) & complete.cases(Data[, c(yVars, depVars, infoVars, ivVars), drop = FALSE])
+  smpl_select <- IndUse & complete.cases(Data[, c(yVars, depVars, infoVars, ivVars), drop = FALSE])
  
   # Number of policy event and control days in the identification sample
   Tp <- sum(IndP[smpl_ident])
@@ -533,11 +536,12 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
     }
 
     # Compute Covariance between instrument and residuals on identification sample
-    # and variance of residualized instrument for computing in-sample R2
+    # and variance of residualized instrument for computing in-sample R2. Do this only
+    # for policy event days
     if (instrument == "proxy") {
       CovZu_ident <- cov(cbind(
-        U[smpl_ident, seq_len(E), drop = FALSE],
-        Zu[smpl_ident, , drop = FALSE]
+        U[smpl_ident & IndP, seq_len(E), drop = FALSE],
+        Zu[smpl_ident & IndP, , drop = FALSE]
       ))
     }
   }
@@ -669,11 +673,15 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
   # 8) Compute predictions and R2
   # --------------------------------------------------------------------------------
   if (shock_pred & instrument != "int") {
+    # Only predict shocks for the prediction sample and for policy events
+    Upred <- U
+    Upred[!smpl_pred | !IndP, ] <- NA
 
     if (instrument == "proxy") {
+
       # Predict shocks using linear projection. SigC is not used without
       # scaling; SigP is passed as a placeholder
-      predictions <- predict_shocks(SigP_pred, SigP_pred, Psi = Psi1, ut = U, scale = FALSE)
+      predictions <- predict_shocks(SigP_pred, SigP_pred, Psi = Psi1, ut = Upred, scale = FALSE)
 
       # Lower bound for R2 following BK (2026) and PMW (2022)
       R2_tilde    <- array(NA_real_, dim = E, dimnames = list(ivVars))
@@ -690,17 +698,13 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
     }
     if (instrument == "het") {
 
-      # Only predict shocks for the prediction sample and for policy events
-      Upred <- U
-      Upred[!smpl_pred | !IndP, ] <- NA
-
       # Predict shocks using linear projection
       predictions <- predict_shocks(SigP_pred, SigC_pred, Psi = Psi1, ut = Upred, scale = TRUE)
 
       # Compute R2 based on heteroskedasticity following BK (2026)
       tol <- sqrt(.Machine$double.eps)
-      #ginvPsi      <- MASS::ginv((t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol) %*% Psi1)) %*% t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol)
-      ginvPsi      <- MASS::ginv((t(Psi1) %*% Psi1)) %*% t(Psi1) 
+      ginvPsi      <- MASS::ginv((t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol) %*% Psi1)) %*% t(Psi1) %*% MASS::ginv(SigC_ident, tol = tol)
+      #ginvPsi      <- MASS::ginv((t(Psi1) %*% Psi1)) %*% t(Psi1) 
       SigEps_tilde <- ginvPsi %*% (SigP_ident - SigC_ident) %*% t(ginvPsi)
       var_tilde    <- diag(SigEps_tilde)
 

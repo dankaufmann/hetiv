@@ -83,8 +83,8 @@ predict_shocks <- function(SigP, SigC, Psi, ut, tol = sqrt(.Machine$double.eps),
     }
 
     # Compute implied shock variances from the difference in covariance matrices between
-    #ginvPsi <- MASS::ginv((t(Psi)%*%MASS::ginv(SigC, tol = tol)%*%Psi))%*%t(Psi)%*%MASS::ginv(SigC, tol = tol)
-    ginvPsi      <- MASS::ginv((t(Psi) %*% Psi)) %*% t(Psi) 
+    ginvPsi <- MASS::ginv((t(Psi)%*%MASS::ginv(SigC, tol = tol)%*%Psi))%*%t(Psi)%*%MASS::ginv(SigC, tol = tol)
+    #ginvPsi      <- MASS::ginv((t(Psi) %*% Psi)) %*% t(Psi) 
     SigEps  <- ginvPsi%*%(SigP - SigC)%*%t(ginvPsi)
     sig <- diag(SigEps)
 

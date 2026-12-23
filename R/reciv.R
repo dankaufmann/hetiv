@@ -659,7 +659,7 @@ reciv <- function(y, O = NULL, Z, X = NULL, P = 1, ic = NULL,           # Variab
             weaktest <- gweakivtest(
               y = Data[smpl_ident, paste0("y", i, ".h", h)],
               Y = Yweak, X = Xweak, Z = Zweak,
-              cov_type = cov_weak, target = target
+              cov_type = cov_weak, target = target, crit = "abs"
             )
             weaktests[h, i, e] <- weaktest$gmin_generalized
             weakcrits[h, i, e] <- weaktest$gmin_generalized_critical_value
